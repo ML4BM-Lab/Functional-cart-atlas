@@ -5,6 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 04/12/2024
 # Version: FINAL
+# Additional info: Run Dreamlet_CD8_short_anytime_CR.R first to generate Final_result_Fig_3H.csv.
 # Machine: Rocinante
 
 ###############################################################################

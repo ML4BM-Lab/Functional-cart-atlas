@@ -5,7 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 20/05/2026
 # Version: FINAL
-# More info: Compare against "Dreamlet_IACs_clusters.R"
+# Additional info: Run Dreamlet_IACs_clusters.R first to generate the required gene list: genes_dreamlet.txt.
 # Machine: Rocinante
 
 ###############################################################################

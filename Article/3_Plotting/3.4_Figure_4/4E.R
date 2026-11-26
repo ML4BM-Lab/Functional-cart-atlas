@@ -5,6 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 09/07/2025
 # Version: FINAL
+# Additional info: Run Dreamlet_IACs_clusters.R first to generate dreamlet_DEG_IACs_Post_vs_Infusion.RDS.
 # Machine: Margaret
 
 ###############################################################################

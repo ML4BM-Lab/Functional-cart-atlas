@@ -5,7 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 20/05/2026
 # Version: FINAL
-# More info: Compare against "Dreamlet_CD8_clusters.R"
+# Additional info: Run Dreamlet_CD8_clusters.R first to generate the required gene lists: genes_dreamlet_1.txt, genes_dreamlet_2.txt, and genes_dreamlet_3.txt.
 # Machine: Rocinante
 
 ###############################################################################

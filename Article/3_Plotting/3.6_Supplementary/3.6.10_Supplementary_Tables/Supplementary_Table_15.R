@@ -5,6 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 04/12/2024
 # Version: FINAL
+# Additional info: Run Dreamlet_V5_BCMA_vs_CD19_IP_All.R and Dreamlet_V5_BCMA_vs_CD19_MID.R first to generate Final_result_Fig_5C_IP.csv and Final_result_Fig_5C_MID.csv, respectively.
 # Machine: Rocinante
 
 ###############################################################################

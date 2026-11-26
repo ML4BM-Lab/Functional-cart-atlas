@@ -5,6 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 25/08/2025
 # Version: FINAL
+# Additional info: Run Dreamlet_CD8_short_anytime_CR.R and Dreamlet_IACs_vs_Rest.R first to generate Final_result_S7A.RDS and Final_result_S7E.RDS, respectively.
 # Machine: Rocinante
 
 ###############################################################################

@@ -5,6 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 25/08/2025
 # Version: FINAL
+# Additional info: Run Dreamlet_IP_comparison.R first to generate Final_filtered.RDS.
 # Machine: Rocinante
 
 ###############################################################################

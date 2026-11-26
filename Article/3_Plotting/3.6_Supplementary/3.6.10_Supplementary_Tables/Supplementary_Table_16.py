@@ -5,7 +5,10 @@
 # Author: Sergio Cámara Peña
 # Date: 21/07/2026
 # Version: FINAL
-# Additional info: Check "PyDESeq2_CD8_clusters.py", "PyDESeq2_IACs_clusters.py", "Dreamlet_CD8_clusters.R", and "Dreamlet_IACs_clusters.R" scripts
+# Additional info: Run Dreamlet_CD8_clusters.R first to generate Dreamlet_de_genes_CD8_Comparison_1.csv, Dreamlet_de_genes_CD8_Comparison_2.csv, and Dreamlet_de_genes_CD8_Comparison_3.csv.
+# Run PyDESeq2_CD8_clusters.py next to generate PyDESeq2_de_genes_CD8_Comparison_1.csv, PyDESeq2_de_genes_CD8_Comparison_2.csv, PyDESeq2_de_genes_CD8_Comparison_3.csv, PyDESeq2_Dreamlet_CD8_comparison_1_summary.csv, PyDESeq2_Dreamlet_CD8_comparison_2_summary.csv, and PyDESeq2_Dreamlet_CD8_comparison_3_summary.csv.
+# Run Dreamlet_IACs_clusters.R first to generate Dreamlet_de_genes_IACs_clusters.csv.
+# Run PyDESeq2_IACs_clusters.py next to generate PyDESeq2_de_genes_IACs_clusters.csv and PyDESeq2_Dreamlet_IACs_clusters_comparison_summary.csv.
 # Machine: Rocinante
 
 ###############################################################################

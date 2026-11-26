@@ -5,6 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 27/05/2025
 # Version: FINAL
+# Additional info: Run Dreamlet_V5_BCMA_vs_CD19_MID.R first to generate Resultados_V5_BCMA_vs_CD19_MID.RDS.
 # Machine: Margaret
 
 ###############################################################################

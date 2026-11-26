@@ -5,6 +5,7 @@
 # Author: Nuria Planell - Sergio Cámara Peña
 # Date: 30/09/2025
 # Version: FINAL
+# Additional info: Run scProportiontest_S4E.py first to generate wy.csv, my.csv, wo.csv, and mo.csv.
 # Machine: Margaret
 
 ###############################################################################

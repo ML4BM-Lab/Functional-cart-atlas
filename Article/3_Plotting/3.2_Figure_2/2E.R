@@ -5,6 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 04/06/2025
 # Version: FINAL
+# Additional info: Run AUCell_CD8_IL10_NR.R and AUCell_CD8_IL10_CR.R first to generate auc_long_NR.RDS and auc_long_CR.RDS, respectively.
 # Machine: Rocinante
 
 ###############################################################################

@@ -5,7 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 29/05/2024
 # Version: FINAL
-# Additional info: To see where the file being read comes from, check the Dreamlet_CD8_clusters.R script
+# Additional info: Run Dreamlet_CD8_clusters.R first to generate Final_result_orig.RDS and res_compare.RDS.
 # Machine: Rocinante
 
 ###############################################################################
