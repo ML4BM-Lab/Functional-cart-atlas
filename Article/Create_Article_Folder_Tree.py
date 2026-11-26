@@ -59,6 +59,7 @@ DIRECTORY_TREE = (
     "Gene_Markers_Info",
     "Input",
     "Models/CellTypist",
+    "Models/scVI",
     "New_Datasets/Jordana_et_al/Datos_lorea",
     "Para_Cluster_Profiler",
     "Resultados/AUCell_CD8_IL10_CR",

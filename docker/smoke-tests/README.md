@@ -100,6 +100,8 @@ ordered-axis and count-matrix hashes, the model revision, final file size and
 SHA-256. `var["model_gene_index"]` records positions 0..1999 for model genes
 and -1 for background genes. `obs["demo_role_dreamlet"]` and
 `obs["demo_role_aucell"]` identify the prespecified example subsets.
+`n_individuals` counts all unique `Norm_Patient_Name` identifiers: the current
+demo includes 97 patients and 8 healthy donors, for a total of 105 individuals.
 
 The original inputs, already available locally, are:
 

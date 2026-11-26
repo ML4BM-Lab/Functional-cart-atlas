@@ -1,16 +1,74 @@
-#!/usr/bin/env python3
-"""Build the count-preserving, stratified CI demo from the original full atlas."""
+###############################################################################
+###############################################################################
 
 # Program: Github_Reduced.py
-# Author: Sergio Camara Pena
+# Author: Sergio Cámara Peña
+# Date: 26/11/2026
+# Version: FINAL
 # Machine: Margaret
 
+###############################################################################
+###############################################################################
+
+"""Build the count-preserving, stratified CI demo from the original full atlas."""
+
+# %% Command-line and environment path configuration
+
 import argparse
+import os
+from pathlib import Path
+import sys
+
+_SCRIPT_DIR = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+_ARTICLE_DIR = next(
+    (candidate for candidate in (_SCRIPT_DIR, *_SCRIPT_DIR.parents) if candidate.name == "Article"),
+    _SCRIPT_DIR / "Article" if (_SCRIPT_DIR / "Article").is_dir() else _SCRIPT_DIR,
+)
+REPO = _ARTICLE_DIR.parent
+SMOKE_DIR = REPO / "docker" / "smoke-tests"
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(
+    "--project-dir", type=Path,
+    default=Path(os.environ.get("CART_ATLAS_PROJECT_DIR", _ARTICLE_DIR)),
+    help="Atlas project root (env: CART_ATLAS_PROJECT_DIR; default: Article directory).",
+)
+parser.add_argument(
+    "--model-dir", type=Path, default=None,
+    help="Directory containing checksum-verified published model.pt (env: CART_ATLAS_MODELS_DIR; default: PROJECT_DIR/Models/scVI).",
+)
+parser.add_argument(
+    "--output", type=Path, default=None,
+    help="Demo H5AD output file (env: CART_ATLAS_DEMO_FILE; default: repository-root/Atlas_DEMO.h5ad).",
+)
+parser.add_argument(
+    "--manifest", type=Path, default=None,
+    help="Demo manifest output file (env: CART_ATLAS_DEMO_MANIFEST_FILE; default: repository-root/docker/smoke-tests/demo-manifest.json).",
+)
+parser.add_argument("--seed", type=int, default=2504)
+parser.add_argument("--n-cells", type=int, default=3000)
+if __name__ == "__main__" and "__file__" in globals() and "ipykernel" not in sys.modules and not hasattr(sys, "ps1"):
+    args = parser.parse_args()
+else:
+    args, _unknown_path_args = parser.parse_known_args()
+
+args.project_dir = args.project_dir.expanduser().resolve()
+args.model_dir = Path(
+    args.model_dir
+    or os.environ.get("CART_ATLAS_MODELS_DIR", args.project_dir / "Models" / "scVI")
+).expanduser().resolve()
+args.output = Path(
+    args.output or os.environ.get("CART_ATLAS_DEMO_FILE", REPO / "Atlas_DEMO.h5ad")
+).expanduser().resolve()
+args.manifest = Path(
+    args.manifest or os.environ.get("CART_ATLAS_DEMO_MANIFEST_FILE", SMOKE_DIR / "demo-manifest.json")
+).expanduser().resolve()
+
+# %% Load all the needed libraries
+
 import hashlib
 import importlib.util
 import json
-import os
-from pathlib import Path
 import tempfile
 
 import anndata
@@ -20,8 +78,8 @@ import scanpy as sc
 from scipy import sparse
 import torch
 
-REPO = Path(__file__).resolve().parents[3]
-SMOKE_DIR = REPO / "docker" / "smoke-tests"
+# %% Define demo constants
+
 RAW_NAME = "Python_scVI_adata_big_V4_state4.h5ad"
 NORMALIZED_NAME = "Python_scVI_adata_big_V4_state4_Normalized.h5ad"
 TIMEPOINTS = ["Infusion_Product", "<2_weeks"]
@@ -42,24 +100,27 @@ OBS_COLUMNS = [
 ]
 
 
+# %% Define checksum and input helpers
+
 def digest_lines(values):
     return hashlib.sha256(("\n".join(map(str, values)) + "\n").encode()).hexdigest()
 
 
 def locate(project, filename):
     candidates = [project / "Input" / filename,
-                  project / "Resultados/Joined_datasets/Raw_Atlas" / filename]
+                  project / "Resultados" / "Joined_datasets" / "Raw_Atlas" / filename]
     for candidate in candidates:
         if candidate.is_file():
             return candidate
     raise FileNotFoundError("Required original input not found: " + str(candidates))
 
 
+# %% Define stratified cell selection
+
 def select_cells(obs, seed, n_cells):
     """Choose biological replicates first; extra cells cannot replace required quotas."""
     rng = np.random.default_rng(seed)
     chosen, dreamlet_cells, aucell_cells = set(), set(), set()
-
     def take(index, number):
         values = np.array(sorted(index), dtype=str)
         if len(values) < number:
@@ -67,7 +128,6 @@ def select_cells(obs, seed, n_cells):
         result = set(rng.choice(values, size=number, replace=False))
         chosen.update(result)
         return result
-
     eligible = obs[
         obs["Antigen"].eq("Blood") & obs["STATUS"].eq("DISEASE")
         & obs["Time_Point_Ranges"].isin(TIMEPOINTS)
@@ -89,7 +149,6 @@ def select_cells(obs, seed, n_cells):
                                    & available["Time_Point_Ranges"].eq(timepoint)]
             sample = sorted(candidates["Product_norm"].astype(str))[0]
             dreamlet_cells.update(take(cyto[cyto["Product_norm"].eq(sample)].index, 30))
-
     # Twelve independent infusion-product patients support the CR/NR AUCell example.
     ip = eligible[eligible["Time_Point_Ranges"].eq("Infusion_Product")]
     ip_cyto = cyto[cyto["Time_Point_Ranges"].eq("Infusion_Product")]
@@ -108,7 +167,6 @@ def select_cells(obs, seed, n_cells):
             others = ip[ip["Product_norm"].eq(sample)
                         & ip["manual_celltype_annotation_high"].isin(aucell_types[1:])]
             aucell_cells.update(take(others.index, min(50, len(others))))
-
     for cell_type in CELL_TYPES:
         already = sum(obs.loc[list(chosen), "manual_celltype_annotation_high"].eq(cell_type))
         needed = max(0, 20 - already)
@@ -135,7 +193,21 @@ def select_cells(obs, seed, n_cells):
     return chosen, dreamlet_cells, aucell_cells
 
 
+# %% Define demo generation
+
 def build(args):
+    if not args.project_dir.is_dir():
+        raise FileNotFoundError(
+            f"Atlas project directory does not exist: {args.project_dir}. "
+            "Set --project-dir or CART_ATLAS_PROJECT_DIR."
+        )
+    if not args.model_dir.is_dir():
+        raise FileNotFoundError(
+            f"Published model directory does not exist: {args.model_dir}. "
+            "Set --model-dir or CART_ATLAS_MODELS_DIR."
+        )
+    if not (SMOKE_DIR / "model-smoke.py").is_file():
+        raise FileNotFoundError(f"Required repository helper does not exist: {SMOKE_DIR / 'model-smoke.py'}")
     spec = importlib.util.spec_from_file_location("model_smoke", SMOKE_DIR / "model-smoke.py")
     helpers = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helpers)
@@ -195,7 +267,7 @@ def build(args):
             "counts_sha256": hashlib.sha256(counts.data.tobytes() + counts.indices.tobytes() + counts.indptr.tobytes()).hexdigest(),
             "counts_nnz": int(counts.nnz),
             "normalization": "Original log1p counts normalized to 10,000 per cell; float32",
-            "n_patients": int(obs["Norm_Patient_Name"].nunique()),
+            "n_individuals": int(obs["Norm_Patient_Name"].nunique()),
             "n_samples": int(obs["Product_norm"].nunique()),
             "dreamlet_cells": len(dreamlet_cells), "aucell_cells": len(aucell_cells),
             "size_limit_bytes": 90 * 1024 * 1024,
@@ -224,12 +296,9 @@ def build(args):
         normalized.file.close()
 
 
+# %% Generate reduced atlas
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project-dir", type=Path, default=Path(os.environ.get("CART_ATLAS_PROJECT_DIR", REPO / "Article")))
-    parser.add_argument("--model-dir", type=Path, required=True, help="Directory containing checksum-verified published model.pt")
-    parser.add_argument("--output", type=Path, default=REPO / "Atlas_DEMO.h5ad")
-    parser.add_argument("--manifest", type=Path, default=SMOKE_DIR / "demo-manifest.json")
-    parser.add_argument("--seed", type=int, default=2504)
-    parser.add_argument("--n-cells", type=int, default=3000)
-    build(parser.parse_args())
+    build(args)
+
+# %% End of script

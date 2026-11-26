@@ -70,6 +70,11 @@ def validate_demo(demo, path):
     for column in ["Product_norm", "orig_ident", "Norm_Patient_Name", "manual_celltype_annotation_high"]:
         if column not in demo.obs or demo.obs[column].isna().any():
             raise RuntimeError("Required metadata is missing: " + column)
+    provenance = json.loads(demo.uns["demo_provenance"])
+    n_individuals = int(demo.obs["Norm_Patient_Name"].nunique())
+    if any(record.get("n_individuals") != n_individuals or "n_patients" in record
+           for record in (manifest, provenance)):
+        raise RuntimeError("Demo provenance must count patients and healthy donors as n_individuals")
     if demo.obs["manual_celltype_annotation_high"].nunique() != 11:
         raise RuntimeError("Demo must cover all eleven annotated cell types")
     for key, dimensions in [("X_umap", 2), ("X_scVI", 30)]:
