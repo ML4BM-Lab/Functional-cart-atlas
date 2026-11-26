@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "repository": "sergiocamarap/Functional-cart-atlas-model",
+  "revision": "955439becb79073bfff74492fc3673bba8e1d2f8",
+  "filename": "model.pt",
+  "size_bytes": 9364903,
+  "sha256": "55d6104923b5b8604769485167638a14c0bb9d31e3bf5da5fa8ef450ab9bc32c",
+  "scvi_tools_version": "0.20.3",
+  "n_genes": 2000,
+  "n_latent": 30
+}

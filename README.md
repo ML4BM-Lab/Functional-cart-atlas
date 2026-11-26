@@ -135,8 +135,12 @@ Each image has a dedicated test under `docker/smoke-tests/`. The same tests run
 locally and in GitHub Actions against `Atlas_DEMO.h5ad`.
 
 These smoke tests check essential runtime, package, bridge and demo-file
-operations. They are intentionally lightweight and do not replace end-to-end
-reproduction of every scientific analysis in `Article/`.
+operations, including worked dreamlet and AUCell analyses, CPU inference with
+the published scVI weights, and regeneration of Figure 1D on the demo subset.
+The model test downloads only the checksum-pinned weights (about 9.36 MB),
+not the 15.5 GB training AnnData. The tests do not replace end-to-end
+reproduction of every scientific analysis in `Article/`. See the
+[worked-example guide](docker/smoke-tests/README.md) for commands and coverage.
 
 ## 👀 Overview
 
@@ -164,9 +168,19 @@ reproduction of every scientific analysis in `Article/`.
 \* A template script to easily download the pretrained scVI model is available in `Article/5_Atlas_Sharing/scVI-hub/scVI-hub_Download.py`. Accessing `hmo.model` also downloads the associated training AnnData file from Zenodo (approximately 15.5 GB).
 
 ## 🧪 Demo dataset
-To facilitate testing and demonstration of the code provided in this repository, we include a small demo dataset (`Atlas_DEMO.h5ad`) containing 1,000 randomly selected cells from the final version of the atlas.
+`Atlas_DEMO.h5ad` contains 3,000 reproducibly selected cells and all 48,740 genes
+from the final atlas. Original raw counts are preserved in `layers["counts"]`;
+`X` contains log-normalized expression. All 2,000 genes required by the published
+scVI model, the IL10 signature, clinical metadata and original UMAP coordinates
+are retained. The compressed file is approximately 35 MiB.
 
-This demo object is intended exclusively for software demonstration and reproducibility purposes, allowing users to run example workflows without downloading the full atlas dataset.
+The subset includes ten paired patients for the dreamlet example, independent
+CR/NR infusion-product samples for AUCell, and all eleven annotated cell types.
+It is a software demonstration subset, not a representative cohort for
+reproducing the manuscript's statistical conclusions. Its
+[generation manifest](docker/smoke-tests/demo-manifest.json) records the seed,
+source objects, vocabulary and data checksums. No missing genes are fabricated
+and no counts are reconstructed from normalized expression.
 
 ## ✍🏻 Citation
 

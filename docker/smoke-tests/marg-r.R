@@ -147,27 +147,11 @@ if (!identical(python_version, expected_python)) {
     call. = FALSE
   )
 }
-demo <- anndata$read_h5ad(demo_path, backed = "r")
-demo_shape_value <- demo$shape
-if (inherits(demo_shape_value, "python.builtin.object")) {
-  demo_shape_value <- reticulate::py_to_r(demo_shape_value)
-}
-demo_shape <- as.integer(unlist(demo_shape_value, use.names = FALSE))
-invisible(demo$file$close())
-if (length(demo_shape) != 2L || any(demo_shape == 0L)) {
-  stop("Atlas_DEMO.h5ad is empty or has an invalid shape", call. = FALSE)
-}
-demo_memory <- anndata$read_h5ad(demo_path)
-demo_sce <- zellkonverter::AnnData2SCE(
-  demo_memory,
-  "counts",
-  uns = FALSE,
-  obsm = FALSE,
-  obsp = FALSE
-)
-if (!identical(rev(dim(demo_sce)), demo_shape)) {
-  stop("AnnData2SCE changed the demo matrix shape", call. = FALSE)
-}
+script_path <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[[1L]])
+smoke_dir <- dirname(normalizePath(script_path))
+source(file.path(smoke_dir, "demo-helpers.R"))
+demo_sce <- read_demo_sce(demo_path, smoke_dir)
+demo_shape <- rev(dim(demo_sce))
 
 versions <- vapply(
   packages,

@@ -20,6 +20,7 @@ import seaborn
 import statsmodels
 from pydeseq2.dds import DeseqDataSet
 from pydeseq2.ds import DeseqStats
+from demo_contract import validate_demo
 
 
 def package_version(distribution: str) -> str:
@@ -35,13 +36,9 @@ if sys.version_info[:3] != (3, 8, 10):
 if not args.demo.is_file():
     raise FileNotFoundError(args.demo)
 
-demo = anndata.read_h5ad(args.demo, backed="r")
-try:
-    if demo.n_obs == 0 or demo.n_vars == 0:
-        raise RuntimeError("Atlas_DEMO.h5ad is empty")
-    demo_shape = demo.shape
-finally:
-    demo.file.close()
+demo = anndata.read_h5ad(args.demo)
+demo_shape = validate_demo(demo, args.demo)
+del demo
 
 mini = anndata.AnnData(
     np.array(

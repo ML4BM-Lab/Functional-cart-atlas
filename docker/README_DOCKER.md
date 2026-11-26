@@ -121,7 +121,27 @@ docker --context rootless run --rm \
 ## Local smoke tests
 
 The four smoke tests use `Atlas_DEMO.h5ad` read-only and write temporary output
-only inside the disposable containers. Run them from the repository root:
+inside the disposable containers or to an explicit results directory. The
+shared launcher below is also used by GitHub Actions and includes the model
+and figure checks for Margaret Python. Run it from the repository root:
+
+```bash
+SMOKE_RESULTS=$(mktemp -d)
+DOCKER_CONTEXT=rootless bash docker/smoke-tests/run-smoke.sh roci-python "$SMOKE_RESULTS/roci-python"
+DOCKER_CONTEXT=rootless bash docker/smoke-tests/run-smoke.sh roci-r "$SMOKE_RESULTS/roci-r"
+DOCKER_CONTEXT=rootless bash docker/smoke-tests/run-smoke.sh marg-python "$SMOKE_RESULTS/marg-python"
+DOCKER_CONTEXT=rootless bash docker/smoke-tests/run-smoke.sh marg-r "$SMOKE_RESULTS/marg-r"
+```
+
+The launcher uses immutable references from `docker/images.lock`, two CPUs and
+an 8 GiB container memory limit. All calculations run without network access;
+a separate step downloads only the checksum-pinned 9.36 MB model weights.
+Omit `DOCKER_CONTEXT=rootless` on a machine that intentionally uses its default
+daemon. Results include CSV tables, model embeddings, regenerated PDF/PNG
+figures and per-process resource reports. See the
+[worked-example guide](smoke-tests/README.md) for the demo schema and details.
+
+For individual runtime tests without the additional model/figure steps:
 
 ```bash
 docker --context rootless run --rm \

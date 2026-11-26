@@ -10,6 +10,10 @@ on:
       - "docker/images.lock"
       - "docker/smoke-tests/**"
       - "Atlas_DEMO.h5ad"
+      - "Article/5_Atlas_Sharing/Github_Reduced/Github_Reduced.py"
+      - "Article/3_Plotting/3.1_Figure_1/1D.py"
+      - "Article/3_Plotting/3.7_Additional_Scripts/AUCell_CD8_IL10_CR.R"
+      - "Article/Input/Firmas_Atlas.csv"
   push:
     branches:
       - main
@@ -18,6 +22,10 @@ on:
       - "docker/images.lock"
       - "docker/smoke-tests/**"
       - "Atlas_DEMO.h5ad"
+      - "Article/5_Atlas_Sharing/Github_Reduced/Github_Reduced.py"
+      - "Article/3_Plotting/3.1_Figure_1/1D.py"
+      - "Article/3_Plotting/3.7_Additional_Scripts/AUCell_CD8_IL10_CR.R"
+      - "Article/Input/Firmas_Atlas.csv"
 
 permissions:
   contents: read
@@ -84,45 +92,26 @@ jobs:
       - name: Pull immutable public image
         run: docker pull "$IMAGE"
 
-      - name: Run smoke test
+      - name: Run worked examples and smoke tests
         shell: bash
         run: |
           set -euo pipefail
+          bash docker/smoke-tests/run-smoke.sh "$TEST_ID" "$RUNNER_TEMP/smoke-$TEST_ID"
 
-          case "$TEST_ID" in
-            roci-python)
-              docker run --rm \
-                --mount type=bind,source="$GITHUB_WORKSPACE",target=/repo,readonly \
-                "$IMAGE" \
-                python3 /repo/docker/smoke-tests/roci-python.py \
-                /repo/Atlas_DEMO.h5ad
-              ;;
-            roci-r)
-              docker run --rm \
-                --mount type=bind,source="$GITHUB_WORKSPACE",target=/repo,readonly \
-                "$IMAGE" \
-                Rscript --vanilla /repo/docker/smoke-tests/roci-r.R \
-                /repo/Atlas_DEMO.h5ad
-              ;;
-            marg-python)
-              docker run --rm \
-                --mount type=bind,source="$GITHUB_WORKSPACE",target=/repo,readonly \
-                "$IMAGE" \
-                python3 /repo/docker/smoke-tests/marg-python.py \
-                /repo/Atlas_DEMO.h5ad
-              ;;
-            marg-r)
-              docker run --rm \
-                --mount type=bind,source="$GITHUB_WORKSPACE",target=/repo,readonly \
-                "$IMAGE" \
-                Rscript --vanilla /repo/docker/smoke-tests/marg-r.R \
-                /repo/Atlas_DEMO.h5ad
-              ;;
-            *)
-              printf 'Unknown smoke-test id: %s\n' "$TEST_ID" >&2
-              exit 2
-              ;;
-          esac
+      - name: Upload worked-example results and resource measurements
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-${{ matrix.id }}
+          path: |
+            ${{ runner.temp }}/smoke-${{ matrix.id }}/*.log
+            ${{ runner.temp }}/smoke-${{ matrix.id }}/*.json
+            ${{ runner.temp }}/smoke-${{ matrix.id }}/*.csv
+            ${{ runner.temp }}/smoke-${{ matrix.id }}/*.npy
+            ${{ runner.temp }}/smoke-${{ matrix.id }}/*.png
+            ${{ runner.temp }}/smoke-${{ matrix.id }}/*.pdf
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Show final disk space
         if: always()
