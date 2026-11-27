@@ -19,6 +19,10 @@ machine-specific analysis scripts and identified during complete dependency
 audits. Margaret `0.2.1` restores conditional statistical and parallel-runtime
 dependencies found during an additional runtime audit.
 
+## Platform compatibility
+
+All four published images and the documented build commands target **Linux x86_64 (`linux/amd64`)**. Native ARM/aarch64 builds are not provided or validated.
+
 ## Files required to build
 
 The Dockerfiles are under `docker/roci/` and `docker/marg/`. Their exact tested
@@ -83,9 +87,7 @@ docker --context rootless build --platform linux/amd64 \
   .
 ```
 
-Omit `--context rootless` on a machine that intentionally uses its default
-Docker daemon. Change `--platform` only when a different target architecture is
-required.
+Omit `--context rootless` on a machine that intentionally uses its default Docker daemon. Keep `--platform linux/amd64` for the documented builds; changing this option alone does not make the pinned environments compatible with ARM/aarch64.
 
 ## Run with project files
 

@@ -87,7 +87,7 @@ The analyses were run on two workstations, referred to throughout this
 repository by their code names: **Rocinante** ran **Ubuntu 20.04.6 LTS**, while
 **Margaret** ran **Ubuntu 20.04.4 LTS**. Four public Docker images reproduce
 their Python and R runtime environments. They can be pulled anonymously from
-the GitHub Container Registry (GHCR) and target `linux/amd64`.
+the GitHub Container Registry (GHCR) and are built and tested for **Linux x86_64 (`linux/amd64`)**. Native ARM/aarch64 environments are not provided or validated.
 
 Each analysis script under `Article/` identifies its original workstation with
 a `# Machine: Rocinante` or `# Machine: Margaret` header. Combine this label
