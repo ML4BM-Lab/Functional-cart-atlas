@@ -130,6 +130,14 @@ Docker usage.
 For dependency manifests and source-build compatibility notes, see the
 [environment guide](environments/README.md).
 
+### Blackwell GPUs
+
+GPU inference with the legacy Margaret Python environment
+(PyTorch 2.0.1/CUDA 11.7) failed on an NVIDIA RTX PRO 5000 Blackwell despite
+`torch.cuda.is_available()` returning `True`. See the
+[optional Blackwell inference guide](docker/README.md#optional-blackwell-inference-environment)
+for an alternative environment and local build and usage instructions.
+
 ### Docker smoke tests
 
 [![Docker smoke tests](https://github.com/ML4BM-Lab/Functional-cart-atlas/actions/workflows/docker-smoke.yml/badge.svg)](https://github.com/ML4BM-Lab/Functional-cart-atlas/actions/workflows/docker-smoke.yml)

@@ -168,6 +168,89 @@ Each command exits with a non-zero status if a required runtime, package,
 R/Python bridge, synthetic operation or demo-file read fails. Omit
 `--context rootless` when intentionally using the default Docker daemon.
 
+## Optional Blackwell inference environment
+
+On an NVIDIA RTX PRO 5000 Blackwell with compute capability 12.0, the
+original Margaret image passed CPU inference but failed GPU inference
+with its legacy PyTorch 2.0.1/CUDA 11.7 stack, despite
+`torch.cuda.is_available()` returning `True`. CUDA availability alone
+does not establish that GPU kernels can execute.
+
+A separate environment using Python 3.11.14, PyTorch 2.8.0+cu128 and
+scvi-tools 1.3.3 passed CUDA operation checks and GPU inference with the
+published checkpoint on that GPU. These results cover inference on the
+demo subset, not all analysis scripts or other GPU models.
+
+`environments/blackwell/requirements.freeze.txt` records the 114 Python
+package versions observed in the tested environment. The Dockerfile
+does not apply this freeze in full; rebuilding can resolve different
+transitive dependencies and APT package versions.
+
+Use a Linux x86_64 host with Python 3 and a Docker context configured for
+NVIDIA GPU access. The host driver must support the target Blackwell GPU
+and CUDA 12.8 workloads. The commands below use the current Docker context.
+
+Run from the repository root:
+
+```bash
+REPO="$(pwd -P)"
+IMAGE=functional-cart-atlas-blackwell:local
+MODEL_DIR="$HOME/.cache/functional-cart-atlas/model"
+OUTPUT_DIR="$(mktemp -d /tmp/atlas-blackwell.XXXXXX)"
+
+docker build --platform linux/amd64 --progress plain --tag "$IMAGE" \
+  --file "$REPO/docker/blackwell/Dockerfile.modern" \
+  "$REPO/environments/blackwell"
+
+python3 -B "$REPO/docker/smoke-tests/model-smoke.py" \
+  --model-dir "$MODEL_DIR" --download-only
+```
+
+The build context must be `environments/blackwell`: the Dockerfile copies
+`requirements.modern.txt` from the context root.
+
+The weights command downloads or verifies only `model.pt`, approximately
+9.36 MB, using `docker/smoke-tests/model.lock.json`. It does not invoke
+`scVI-hub_Download.py` or download the 15.5 GB training AnnData. Building
+the image and downloading missing weights require network access.
+
+Run GPU inference:
+
+```bash
+docker run --rm --pull never --network none --cpus 2 --memory 8g \
+  --cidfile "$OUTPUT_DIR/container.cid" --gpus device=0 \
+  --env OMP_NUM_THREADS=2 --env OPENBLAS_NUM_THREADS=2 \
+  --env MKL_NUM_THREADS=2 --env NUMBA_NUM_THREADS=2 \
+  --env MPLBACKEND=Agg --env PYTHONDONTWRITEBYTECODE=1 \
+  --env HOME=/tmp/validation-home \
+  --env XDG_CACHE_HOME=/tmp/validation-cache \
+  --env NUMBA_CACHE_DIR=/tmp/numba-cache \
+  --env MPLCONFIGDIR=/tmp/mpl-config \
+  --env HF_HUB_OFFLINE=1 \
+  --env CUBLAS_WORKSPACE_CONFIG=:4096:8 \
+  --env JAX_PLATFORMS=cpu --env SMOKE_OUTPUT_DIR=/output \
+  --mount type=bind,source="$REPO",target=/repo,readonly \
+  --mount type=bind,source="$REPO/docker/blackwell",target=/checks,readonly \
+  --mount type=bind,source="$MODEL_DIR",target=/model,readonly \
+  --mount type=bind,source="$OUTPUT_DIR",target=/output \
+  "$IMAGE" python3 /checks/validate.py inference \
+  --device cuda:0 --output /output
+```
+
+The repository, validator and weights are mounted read-only. Results are
+written to `$OUTPUT_DIR`, outside the repository. Create a fresh output
+directory before each additional run.
+
+The validator verifies the published weights and demo contract, then uses
+128 cells and the checkpoint's 2,000 ordered genes. Success requires a
+finite, nonconstant latent representation with shape `(128, 30)`, model
+parameters and encoder inputs on `cuda:0`, and CUDA kernel execution
+observed by the profiler. CPU fallback is rejected.
+
+A successful run exits with status zero and records `"status": "pass"`
+in `result.json`. Outputs also include `query.json`, `latent.npy` and
+`inference-trace.json`.
+
 ## Transfer to another machine
 
 For a one-off transfer, save and compress an image:

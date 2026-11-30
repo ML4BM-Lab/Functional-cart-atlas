@@ -1,0 +1,16 @@
+FROM python:3.11.14-slim@sha256:c8271b1f627d0068857dce5b53e14a9558603b527e46f1f901722f935b786a39
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libstdc++6 \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m pip install pip==25.3 setuptools==80.9.0 wheel==0.45.1
+RUN mkdir -p /opt/validation \
+    && python -m pip install --report /opt/validation/torch-install-report.json \
+       --index-url https://download.pytorch.org/whl/cu128 torch==2.8.0+cu128
+COPY requirements.modern.txt /opt/validation/requirements.modern.txt
+RUN python -m pip install --report /opt/validation/scvi-install-report.json \
+       -r /opt/validation/requirements.modern.txt \
+    && python -m pip check \
+    && python -m pip freeze --all > /opt/validation/requirements.freeze.txt \
+    && dpkg-query -W > /opt/validation/dpkg-packages.txt
+WORKDIR /tmp
+CMD ["python3"]
