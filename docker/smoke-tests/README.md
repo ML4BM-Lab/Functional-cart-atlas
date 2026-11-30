@@ -142,9 +142,6 @@ The target is below 50 MiB, with a hard acceptance threshold below 90 MiB
 compressed H5AD and replaces the distributed demo only after validating its
 content and size. The full atlas and model are not embedded in Docker images.
 
-The local checks prepare the change for review. Passing GitHub Actions after
-the repository update is a separate release acceptance requirement.
-
 ## Local validation measurements
 
 The following runs passed on 2026-11-26 using the shared launcher and the

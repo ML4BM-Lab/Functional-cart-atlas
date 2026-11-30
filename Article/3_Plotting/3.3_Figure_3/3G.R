@@ -159,7 +159,7 @@ selected_genesets <- c(
 
 Final_result_3G_sel <- Final_result_3G %>%
   filter(Geneset %in% selected_genesets) %>%
-  mutate(Geneset = factor(Geneset, levels = selected_genesets))  # preserves your order
+  mutate(Geneset = factor(Geneset, levels = selected_genesets))  # Preserve the selected gene-set order.
 
 p3G <- plotZenithResults(Final_result_3G_sel, Inf, Inf, sortByGeneset = FALSE)
 

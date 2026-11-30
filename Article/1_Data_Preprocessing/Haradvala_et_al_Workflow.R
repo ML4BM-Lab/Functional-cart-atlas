@@ -388,7 +388,7 @@ if (TRUE) {
     Seurat_list_Haradvala <- NULL
     Seurat_list_Haradvala <- reordered_seurat_list
 
-    # Save the object to save time with previous steps (Remember to put and IF:False to not execute all of this chunk of code)
+    # Save an intermediate object to avoid repeating the preceding steps.
     .current_dir <- file.path(project_dir, "Resultados", "Haradvala_et_al")
     saveRDS(Seurat_list_Haradvala, .output_path(.current_dir, "Seurat_list_Haradvala_inicio.RDS"))
 }

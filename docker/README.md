@@ -14,10 +14,7 @@ scripts under `Article/`.
 environments. The image tags are independent of the machine on which they are
 run.
 
-The current `0.2.x` images include additional dependencies required by the
-machine-specific analysis scripts and identified during complete dependency
-audits. Margaret `0.2.1` restores conditional statistical and parallel-runtime
-dependencies found during an additional runtime audit.
+The images include the dependencies required by their corresponding analysis scripts.
 
 ## Platform compatibility
 
@@ -204,6 +201,3 @@ uses a personal rootless daemon.
   marked R scripts parsed and Seurat, SeuratDisk, FastMNN, scater,
   DropletUtils, edgeR, enrichment/JSON, raster graphics and
   reticulate/anndata paths passed.
-
-The final images were built and validated without modifying files under
-`Article/`.
