@@ -37,7 +37,7 @@ docker/
 ├─ roci/                             Rocinante Python and R Dockerfiles.
 ├─ smoke-tests/                      Local and CI smoke tests for the four images.
 ├─ images.lock                       Immutable GHCR image references used by CI.
-└─ README_DOCKER.md                  Detailed build, usage and validation guide.
+└─ README.md                  Detailed build, usage and validation guide.
 
 environments/
 ├─ marg/
@@ -123,7 +123,7 @@ docker run --rm -it \
 Replace `/absolute/path/to/Functional-cart-atlas` with the absolute path to the
 local repository. The directory is mounted read-write by default; append
 `,readonly` to the mount specification when write access is not required. See
-the [detailed Docker guide](https://github.com/ML4BM-Lab/Functional-cart-atlas/blob/main/docker/README_DOCKER.md)
+the [detailed Docker guide](https://github.com/ML4BM-Lab/Functional-cart-atlas/blob/main/docker/README.md)
 for all four images, build instructions, local smoke-test commands and rootless
 Docker usage.
 

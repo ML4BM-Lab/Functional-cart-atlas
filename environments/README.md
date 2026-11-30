@@ -1,7 +1,7 @@
 # Environment manifests and source-build compatibility
 
 This directory contains dependency manifests and source-build compatibility notes.
-For ready-to-use environments, see the [Docker guide](../docker/README_DOCKER.md).
+For ready-to-use environments, see the [Docker guide](../docker/README.md).
 
 ## Dependency files
 
