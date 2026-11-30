@@ -127,6 +127,9 @@ the [detailed Docker guide](https://github.com/ML4BM-Lab/Functional-cart-atlas/b
 for all four images, build instructions, local smoke-test commands and rootless
 Docker usage.
 
+For dependency manifests and source-build compatibility notes, see the
+[environment guide](environments/README.md).
+
 ### Docker smoke tests
 
 [![Docker smoke tests](https://github.com/ML4BM-Lab/Functional-cart-atlas/actions/workflows/docker-smoke.yml/badge.svg)](https://github.com/ML4BM-Lab/Functional-cart-atlas/actions/workflows/docker-smoke.yml)
