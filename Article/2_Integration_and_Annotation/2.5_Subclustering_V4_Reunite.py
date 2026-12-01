@@ -115,7 +115,7 @@ sc.pl.umap(adata, color = ["manual_celltype_annotation_high"], frameon=False, pa
 
 # %% Atlas colorized based on metadata -- Generation of datasets
 _current_dir = Path(project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'scVI' / 'V4')
-sc_Metadata_to_python_v33 = pd.read_csv(_input_path(_current_dir, "sc_Metadata_to_python_v33_V4.csv"), sep=";") # Check is the latest version of the metadata
+sc_Metadata_to_python_v33 = pd.read_csv(_input_path(_current_dir, "sc_Metadata_to_python_v33_V4.csv"), sep=";")
 sc_Metadata_to_python_v33.rename(columns={'Norm_Sample_Name': 'Product_norm'}, inplace=True)
 metadata_bis = adata.obs.copy()
 metadata_bis['row_number'] = range(1, len(metadata_bis) + 1)

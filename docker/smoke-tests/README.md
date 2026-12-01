@@ -48,7 +48,7 @@ memory because R's sparse `Matrix` classes require double-valued storage.
 
 The dreamlet example uses 600 actual CD8 cytotoxic cells: 30 cells per sample,
 two timepoints per patient and ten patients. It aggregates counts by
-`Product_norm`, selects 300 expressed genes with deterministic ties and runs
+`Product_norm`, selects the 300 genes with the highest total counts, with ties broken by gene name and runs
 `processAssays()` followed by `dreamlet()` with:
 
 ```r
@@ -103,15 +103,15 @@ and -1 for background genes. `obs["demo_role_dreamlet"]` and
 `n_individuals` counts all unique `Norm_Patient_Name` identifiers: the current
 demo includes 97 patients and 8 healthy donors, for a total of 105 individuals.
 
-The original inputs, already available locally, are:
+The demo is generated from the following full-atlas objects, which are not included in this repository:
 
 - `Python_scVI_adata_big_V4_state4.h5ad`: original counts and metadata;
 - `Python_scVI_adata_big_V4_state4_Normalized.h5ad`: aligned normalized values,
   checked against normalization of the original counts.
 
 The normalized object's `.raw` is also normalized and is never used as a count
-source. No gene is dropped on the basis of expression in the demo: naturally
-unexpressed original genes remain, but absent genes are never fabricated.
+source. All 48,740 genes from the original atlas are retained, including genes
+with zero counts in the subset.
 
 Regeneration is a local preparation step, not a CI download of the full atlas.
 Run in the published Margaret Python image from the repository root:
@@ -137,8 +137,8 @@ docker --context rootless run --rm --network none --cpus 2 --memory 8g \
   --project-dir /atlas --model-dir /model
 ```
 
-The target is below 50 MiB, with a hard acceptance threshold below 90 MiB
-(GitHub blocks files larger than 100 MiB). The generator writes a temporary
+The generator requires the compressed H5AD to be smaller than 90 MiB
+(GitHub blocks files larger than 100 MiB). It writes a temporary
 compressed H5AD and replaces the distributed demo only after validating its
 content and size. The full atlas and model are not embedded in Docker images.
 

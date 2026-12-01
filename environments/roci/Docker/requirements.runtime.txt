@@ -1,8 +1,7 @@
 # Runtime closure for the Python scripts marked "# Machine: Rocinante" under
-# Article/. Versions are preserved from requirements.docker.txt. The closure
-# was calculated from installed distribution metadata in the validated image;
-# requirements.original.txt and requirements.docker.txt remain unchanged as
-# historical records of the complete workstation environment.
+# Article/. The package set and versions were derived from installed
+# distribution metadata in the validated image. The full workstation snapshot
+# is available at environments/roci/Original/requirements.txt.
 
 anndata==0.9.2
 contourpy==1.1.1

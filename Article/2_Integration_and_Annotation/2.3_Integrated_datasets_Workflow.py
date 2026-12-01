@@ -136,7 +136,7 @@ if Train:
     adata = adata_filtered.copy()
     del adata_filtered
 
-# %% Identify and only keep the 2000 most variable genes ----------- GIVES ERROR loess fit (I had modified span argument to 0.6, default is 0.3)
+# %% Identify and only keep the 2000 most variable genes (span=0.6 is used because the default span=0.3 caused a loess fitting error)
 if Train:
     sc.pp.filter_genes(adata, min_cells=10)
     sc.pp.highly_variable_genes(
@@ -401,7 +401,7 @@ sc.pl.violin(adata, keys=["TBX21", "B3GAT1", "SELL", "CD44"], groupby='leiden_Re
 sc.pl.violin(adata, keys=["CD8A", "CD8B"], groupby='leiden_Res_0.3', stripplot=False, save="26_CD8_Complex.png") # CD8 complex marker genes
 sc.pl.violin(adata, keys=["CD3D", "CD3G", "CD3E"], groupby='leiden_Res_0.3', stripplot=False, save="27_CD3_Complex.png") # CD3 complex marker genes
 
-# %% Gen exploration -- Paula's choice
+# %% Marker gene exploration
 _current_dir = Path(project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'Plots' / 'V4' / 'scVI_markers_exploration_2')
 _current_dir.mkdir(parents=True, exist_ok=True)
 sc.settings.figdir = _current_dir
@@ -578,8 +578,6 @@ sc.pl.umap(adata, color='cluster_dummy6', frameon=False)
 ########################################################################
 #
 # State 2.5 Load
-# The former state 2.8 was state 2.5 plus the manual_celltype_annotation_high_V3
-# column, which no step below uses. Read state 2.5 directly.
 ########################################################################
 _current_dir = Path(project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'scVI' / 'V4')
 adata = sc.read_h5ad(_input_path(_current_dir, "Python_scVI_adata_V4_state2_5.h5ad"))
@@ -627,7 +625,7 @@ else:
 
 # %% Atlas colorized based on metadata -- Generation of datasets
 _current_dir = Path(project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'scVI' / 'V4')
-sc_Metadata_to_python_v33 = pd.read_csv(_input_path(_current_dir, "sc_Metadata_to_python_v33_V4.csv"), sep=";") # Check it is the latest version
+sc_Metadata_to_python_v33 = pd.read_csv(_input_path(_current_dir, "sc_Metadata_to_python_v33_V4.csv"), sep=";")
 sc_Metadata_to_python_v33.rename(columns={'Norm_Sample_Name': 'Product_norm'}, inplace=True)
 metadata_bis = adata.obs.copy()
 

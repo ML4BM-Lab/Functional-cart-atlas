@@ -140,7 +140,7 @@ hmch = HubModelCardHelper.from_dir(
 print(hmch.model_card.content)
 
 # (optional) Save the model card to disk if you want to manually edit/extend it
-hmch.model_card.save("Functional_CART_Atlas_model_card.md") # I can change then the markdown file on disk...
+hmch.model_card.save("Functional_CART_Atlas_model_card.md")
 
 # %% 4. Create the HubModel object - AnnData NOT included (too large)
 hmo = HubModel(local_dir, metadata=hm, model_card=hmch)

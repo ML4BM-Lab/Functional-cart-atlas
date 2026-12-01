@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     RENV_CONFIG_PAK_ENABLED=FALSE \
     TZ=Etc/UTC
 
-# Build dependencies for the 312-package Rocinante runtime closure. The rocker
+# Build dependencies for the 313-package Rocinante runtime closure. The rocker
 # base already supplies the R compiler toolchain, BLAS/LAPACK and common libs.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         cmake \

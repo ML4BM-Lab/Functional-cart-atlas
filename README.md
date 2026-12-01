@@ -192,8 +192,8 @@ CR/NR infusion-product samples for AUCell, and all eleven annotated cell types.
 It is a software demonstration subset, not a representative cohort for
 reproducing the manuscript's statistical conclusions. Its
 [generation manifest](docker/smoke-tests/demo-manifest.json) records the seed,
-source objects, vocabulary and data checksums. No missing genes are fabricated
-and no counts are reconstructed from normalized expression.
+source objects, vocabulary and data checksums. Counts come directly from the
+original count matrix.
 
 ## ✍🏻 Citation
 
@@ -206,12 +206,13 @@ bioRxiv 2025.10.11.681788; doi: https://doi.org/10.1101/2025.10.11.681788
 ## ⚙️ Environment and Reproducibility
 
 All analyses were conducted using **Python (v3.8.10)** and **R (v4.5.1 / v4.1.3)** under **Ubuntu (20.04.6 LTS / 20.04.4 LTS)**.  
-Package versions are listed below as referenced in the *Online Methods* section of the manuscript:
 
 Exact environment records are available under `environments/`:
 `environments/*/Original/` preserves the original workstation snapshots, while
 `environments/*/Docker/` contains the reduced, tested runtime dependencies used
 to build the Docker images.
+
+Package versions are listed below as referenced in the *Online Methods* section of the manuscript:
 
 ### R packages
 - **Seurat** v4.3.0.1

@@ -172,11 +172,11 @@ print((filtered_sce %>% dim())[2])
 filtered_sce <- filtered_sce[, colData(filtered_sce)$manual_celltype_annotation_high == "Monocyte-like T cells"]
 print((filtered_sce %>% dim())[2])
 
-filtered_sce <- filtered_sce[, colData(filtered_sce)$STATUS == "DISEASE"] # Not needed
-print((filtered_sce %>% dim())[2]) # Not needed
+filtered_sce <- filtered_sce[, colData(filtered_sce)$STATUS == "DISEASE"] # Redundant with earlier filters
+print((filtered_sce %>% dim())[2])
 
-filtered_sce <- filtered_sce[, !(colData(filtered_sce)$Stimulated == "YES" & colData(filtered_sce)$Stimulation_Location == "In_vitro")] # Not needed
-print((filtered_sce %>% dim())[2]) # Not needed
+filtered_sce <- filtered_sce[, !(colData(filtered_sce)$Stimulated == "YES" & colData(filtered_sce)$Stimulation_Location == "In_vitro")] # Redundant with earlier filters
+print((filtered_sce %>% dim())[2])
 
 colData(filtered_sce)$Max_Response <- factor(colData(filtered_sce)$Max_Response, levels = c("NR", "PR", "CR"), ordered = TRUE)
 colData(filtered_sce)$ICANS_Grade_Range <- factor(colData(filtered_sce)$ICANS_Grade_Range, levels = c("3-4", "1-2", "0"), ordered = TRUE)

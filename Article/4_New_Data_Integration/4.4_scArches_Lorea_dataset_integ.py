@@ -110,7 +110,7 @@ sc.pp.normalize_total(adata_Reference, target_sum=1e4)
 sc.pp.log1p(adata_Reference)
 adata_Reference.raw = adata_Reference  # Freeze the state in ".raw"
 
-# %% Identify and only keep the 2000 most variable genes ----------- GIVES ERROR loess fit (I had modified span argument to 0.6, default is 0.3)
+# %% Identify and only keep the 2000 most variable genes (span=0.6 is used because the default span=0.3 caused a loess fitting error)
 sc.pp.filter_genes(adata_Reference, min_cells=10)
 sc.pp.highly_variable_genes(
     adata_Reference,
@@ -452,7 +452,7 @@ adata_big.obsp = full_latent.obsp.copy()
 
 # %% Add final metadata
 _current_dir = Path(project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'scVI' / 'V5')
-sc_Metadata_to_python_v33 = pd.read_csv(_input_path(_current_dir, "sc_Metadata_to_python_v33_V5.csv"), sep=";") # Check that this is the most up-to-date version of the metadata
+sc_Metadata_to_python_v33 = pd.read_csv(_input_path(_current_dir, "sc_Metadata_to_python_v33_V5.csv"), sep=";")
 sc_Metadata_to_python_v33.rename(columns={'Norm_Sample_Name': 'Product_norm'}, inplace=True)
 
 # Merge metadata

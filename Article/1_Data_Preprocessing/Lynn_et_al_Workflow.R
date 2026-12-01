@@ -121,7 +121,7 @@ for (contador in Patient_list_CD19_vs_GD2) {
 
 rm(contador, cell_ranger_dir_CD19_vs_GD2, cell_ranger_data_CD19_vs_GD2, Patient_list_CD19_vs_GD2)
 
-## Control vs JUN experiment - ¡¡CAUTION!! There are CAR- in JUN vs Control experiment
+## Control vs JUN experiment - Note: There are CAR- in JUN vs Control experiment
 .current_dir <- file.path(project_dir, "Resultados", "Lynn_et_al", "Count_Matrices", "Cell_Ranger", "Control_vs_JUN")
 Patient_list_Control_vs_JUN <- paste0("Exp2_", gsub("run_", "", gsub("_Lynn_et_al", "", dir(path = .current_dir)[dir(path = .current_dir) %>% grep(pattern = "run_")])))
 Patient_list_Control_vs_JUN

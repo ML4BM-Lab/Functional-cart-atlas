@@ -10,9 +10,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     RENV_CONFIG_PAK_ENABLED=FALSE \
     TZ=Etc/UTC
 
-# Compile the audited 309-package mandatory runtime closure in a disposable
-# stage. The
-# final image receives only the installed R site library, not this toolchain.
+# Compile the audited 314-package mandatory runtime closure in a disposable
+# stage. The final image receives only the installed R site library, not this
+# toolchain.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git \
         curl \
@@ -100,8 +100,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     RETICULATE_PYTHON=/opt/reticulate-venv/bin/python \
     TZ=Etc/UTC
 
-# Runtime libraries only. A later shared-object audit verifies this list before
-# the candidate can receive the final tag.
+# Runtime libraries only.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 \
         python3-distutils \

@@ -168,7 +168,7 @@ Marker_genes_x_clus_df = pd.DataFrame(
 Marker_genes_x_clus_df
 Marker_genes_x_clus_df.to_csv(_output_path(_current_dir, "Marker_genes_per_cluster.csv"))
 
-# %% Gen exploration -- Paula's choice
+# %% Marker gene exploration
 _current_dir = Path(project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'Plots' / 'V4' / 'Subclustering' / 'GATA3')
 _current_dir.mkdir(parents=True, exist_ok=True)
 sc.settings.figdir = _current_dir

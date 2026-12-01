@@ -196,7 +196,6 @@ if (TRUE) {
         new_cell_name <- paste(colnames(Seurat_list_Haradvala_reintification[[i]]), i, sep = "-")
         Seurat_list_Haradvala_reintification[[i]] <- RenameCells(Seurat_list_Haradvala_reintification[[i]], new.name = new_cell_name)
 
-        # DONE
         print(paste0("DONE no. ", i))
     }
 

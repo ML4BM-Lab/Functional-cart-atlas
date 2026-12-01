@@ -284,7 +284,7 @@ VMIN, VMAX = -2, 2  # Color range for Z-score
 
 pt = ad.obs[PSEUDOTIME_COL].astype(float).values
 
-# Sort panels to match the story
+# Sort panels in the specified order.
 panel_order = [
     "Cholesterol biosynthesis",
     "TCR signaling",

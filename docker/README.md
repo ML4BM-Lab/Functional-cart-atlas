@@ -59,8 +59,8 @@ When using a pulled image, replace its short tag with the corresponding full
 
 ## Build
 
-Run the builds from the repository root. On a machine using the personal
-rootless context, the four direct commands are:
+Run the builds from the repository root. The four direct commands below use a
+Docker context named `rootless`.
 
 ```bash
 docker --context rootless build --platform linux/amd64 \
@@ -89,7 +89,7 @@ Omit `--context rootless` on a machine that intentionally uses its default Docke
 ## Run with project files
 
 Host files are made visible with a bind mount. Mounting the project at the same
-absolute path is convenient for scripts that still use absolute paths:
+absolute path keeps the project paths identical on the host and in the container.
 
 ```bash
 ATLAS=/path/on/the/host/Atlas
@@ -351,8 +351,8 @@ zstd -dc functional-cart-atlas-python-marg-0.2.1.tar.zst \
   | docker load
 ```
 
-Add `--context rootless` to the `docker load` command when the destination also
-uses a personal rootless daemon.
+Add `--context rootless` to the `docker load` command when the destination
+uses a Docker context named `rootless`.
 
 ## Validation summary
 

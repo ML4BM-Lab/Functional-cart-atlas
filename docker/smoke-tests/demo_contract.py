@@ -1,4 +1,4 @@
-"""Shared assertions for the distributed biological demo; no synthetic replacements."""
+"""Validation checks for Atlas_DEMO.h5ad against its generation manifest."""
 
 import hashlib
 import json
@@ -36,7 +36,7 @@ def validate_demo(demo, path):
     manifest = json.loads((HERE / "demo-manifest.json").read_text())
     lock = json.loads((HERE / "model.lock.json").read_text())
     if not 0 < path.stat().st_size < 90 * 1024 * 1024:
-        raise RuntimeError("Demo violates the agreed 90 MiB size limit")
+        raise RuntimeError("Demo file size must be greater than 0 and less than 90 MiB")
     file_hash = hashlib.sha256(path.read_bytes()).hexdigest()
     if file_hash != manifest["file_sha256"]:
         raise RuntimeError("Demo checksum differs from the generation manifest")

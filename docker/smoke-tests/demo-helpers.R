@@ -42,7 +42,7 @@ run_dreamlet_example <- function(sce, output_dir) {
   if (ncol(pb) != 20L || length(SummarizedExperiment::assayNames(pb)) != 1L) {
     stop("Dreamlet pseudobulk dimensions are incorrect")
   }
-  # Restrict the worked fit to 300 genuinely expressed genes, with stable ties.
+  # Select the 300 genes with the highest total counts, breaking ties by gene name.
   expression <- Matrix::rowSums(SummarizedExperiment::assay(pb, 1L))
   genes <- order(-expression, rownames(pb))[seq_len(300L)]
   pb <- pb[genes, ]

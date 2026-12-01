@@ -121,11 +121,11 @@ adata_filtered = adata_filtered[~adata_filtered.obs['Max_Response'].isna()].copy
 adata_filtered = adata_filtered[adata_filtered.obs['Max_Response'] == "CR"].copy()
 print(adata_filtered.n_obs)
 
-# 5. Filter to keep only cells with 'STATUS' == "DISEASE" - NOT NEEDED
+# 5. Filter to keep only cells with 'STATUS' == "DISEASE" - redundant with earlier filters
 adata_filtered = adata_filtered[adata_filtered.obs['STATUS'] == "DISEASE"].copy()
 print(adata_filtered.n_obs)
 
-# 6. Filter to remove cells with 'Stimulation_Location' == "In_vitro" - NOT NEEDED
+# 6. Filter to remove cells with 'Stimulation_Location' == "In_vitro" - redundant with earlier filters
 adata_filtered = adata_filtered[adata_filtered.obs['Stimulation_Location'] != "In_vitro"].copy()
 print(adata_filtered.n_obs)
 
