@@ -138,6 +138,8 @@ GPU inference with the legacy Margaret Python environment
 [optional Blackwell inference guide](docker/README.md#optional-blackwell-inference-environment)
 for an alternative environment and local build and usage instructions.
 
+The Blackwell environment includes the dependencies needed by the original scVI-hub downloader; see the [download and model loading instructions](docker/README.md#full-scvi-hub-download-and-model-loading).
+
 ### Docker smoke tests
 
 [![Docker smoke tests](https://github.com/ML4BM-Lab/Functional-cart-atlas/actions/workflows/docker-smoke.yml/badge.svg)](https://github.com/ML4BM-Lab/Functional-cart-atlas/actions/workflows/docker-smoke.yml)

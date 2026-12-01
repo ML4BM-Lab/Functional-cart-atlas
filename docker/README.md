@@ -181,10 +181,13 @@ scvi-tools 1.3.3 passed CUDA operation checks and GPU inference with the
 published checkpoint on that GPU. These results cover inference on the
 demo subset, not all analysis scripts or other GPU models.
 
-`environments/blackwell/requirements.freeze.txt` records the 114 Python
-package versions observed in the tested environment. The Dockerfile
-does not apply this freeze in full; rebuilding can resolve different
-transitive dependencies and APT package versions.
+`environments/blackwell/requirements.freeze.txt` preserves the 114-package
+baseline and is used as installation constraints by the Dockerfile.
+The build also installs six Hub dependencies pinned in
+`requirements.modern.txt`, giving an expected environment of 120
+distributions without changing the baseline versions. The build records
+its resolved versions in `/opt/validation/requirements.freeze.txt`.
+APT package versions are not pinned by the Python constraints.
 
 Use a Linux x86_64 host with Python 3 and a Docker context configured for
 NVIDIA GPU access. The host driver must support the target Blackwell GPU
@@ -250,6 +253,87 @@ observed by the profiler. CPU fallback is rejected.
 A successful run exits with status zero and records `"status": "pass"`
 in `result.json`. Outputs also include `query.json`, `latent.npy` and
 `inference-trace.json`.
+
+### Full scVI-hub download and model loading
+
+The Blackwell environment includes the dependencies needed to run
+`Article/5_Atlas_Sharing/scVI-hub/scVI-hub_Download.py` unchanged.
+Full download and model loading through HubModel succeeded with Python
+3.11.14, PyTorch 2.8.0+cu128 and scvi-tools 1.3.3 on an NVIDIA RTX PRO 5000
+Blackwell, driver 595.99.02. This scvi-tools version passes
+`weights_only=False` internally when loading the checkpoint. No checkpoint
+conversion or global monkey-patch of `torch.load` is needed.
+
+This full-data path downloads and loads the approximately 15.5 GB training
+AnnData. In one measured execution, URL validation transferred the full
+response before a separate transfer saved the file. Total incoming traffic
+was approximately 31.2 GB and peak process RSS was approximately 33 GiB.
+These figures describe that execution, not universal minimum requirements.
+
+The example uses two CPUs, a 96 GiB memory limit and no additional swap.
+Ensure sufficient host capacity for these limits and reserve at least
+40 GiB of free space for the run, plus separate Docker image and build
+storage. The command applies a two-hour timeout, with a ten-second grace
+period before forced termination.
+
+Run from the repository root using Bash:
+
+```bash
+REPO="$(pwd -P)"
+IMAGE=functional-cart-atlas-blackwell:hub-local
+
+docker build --platform linux/amd64 --progress plain \
+  --tag "$IMAGE" \
+  --file "$REPO/docker/blackwell/Dockerfile.modern" \
+  "$REPO/environments/blackwell"
+
+RUN_DIR="$(mktemp -d "$(dirname "$REPO")/atlas-hub.XXXXXX")"
+
+docker run --rm --pull never --network bridge \
+  --cpus 2 --memory 96g --memory-swap 96g \
+  --cidfile "$RUN_DIR/container.cid" --gpus device=0 \
+  --env OMP_NUM_THREADS=2 --env OPENBLAS_NUM_THREADS=2 \
+  --env MKL_NUM_THREADS=2 --env NUMBA_NUM_THREADS=2 \
+  --env PYTHONDONTWRITEBYTECODE=1 --env MPLBACKEND=Agg \
+  --env HOME=/tmp/validation-home \
+  --env XDG_CACHE_HOME=/output/xdg-cache \
+  --env MPLCONFIGDIR=/output/mpl-config \
+  --env NUMBA_CACHE_DIR=/output/numba-cache \
+  --env HF_HOME=/output/hf-home \
+  --env HF_HUB_CACHE=/output/hf-home/hub \
+  --env HF_XET_CACHE=/output/hf-home/xet \
+  --env HF_HUB_OFFLINE=0 --env JAX_PLATFORMS=cpu \
+  --mount type=bind,source="$REPO",target=/repo,readonly \
+  --mount type=bind,source="$RUN_DIR",target=/output \
+  "$IMAGE" timeout --signal=TERM --kill-after=10s 7200s \
+  python3 -B /repo/Article/5_Atlas_Sharing/scVI-hub/scVI-hub_Download.py \
+  --cache-dir /output/hub-cache
+
+echo "$RUN_DIR"
+```
+
+The build uses the public Python base specified in the Dockerfile.
+No previously built atlas image is required. Building the image and
+acquiring the model and data require network access; the offline settings
+from the lightweight inference example do not apply.
+
+`RUN_DIR` is a new sibling directory outside the repository. Create a fresh
+directory for every invocation. The original script deletes its
+`--cache-dir` at startup, so never select an existing dataset or cache as
+the destination. Downloads and isolated Hugging Face caches remain under
+`RUN_DIR`; the repository is mounted read-only.
+
+This command downloads and loads the model and training AnnData. It does
+not execute encoder inference or compare CPU/GPU results. Separate
+validation of the loaded HubModel confirmed encoder execution on `cuda:0`
+with observed CUDA compute kernels. CPU and GPU used the same 128 cells
+and gene order, producing finite, nonconstant `128 x 30` embeddings.
+All values agreed at `rtol=1e-4`, `atol=1e-5`, with maximum absolute error
+`9.54e-7` and RMSE `2.21e-7`.
+
+The weights-and-demo inference command above remains a separate lightweight
+check. Neither that check nor the full downloader validation establishes
+that every atlas analysis works in the modern environment.
 
 ## Transfer to another machine
 
