@@ -5,6 +5,24 @@
 # Author: Sergio Cámara Peña
 # Date: 09/06/2025
 # Version: FINAL
+# Additional info: Rebuilding this analysis requires individual Seurat objects
+# from Article/1_Data_Preprocessing. The final Zenodo atlas objects alone are insufficient.
+# For Bai, Boroughs, Lynn, Wang and Xhangolli, <study>_et_al_Workflow.R writes
+# Resultados/<study>_et_al/RDS/Normalized_CellRanger_<study>_RDS.rds.
+# Rodriguez_Marquez_et_al_Workflow.R writes
+# Resultados/Rodriguez-Marquez_et_al/RDS/Normalized_CellRanger_Rodrguez_Marquez_RDS.rds.
+# These RDS files can also be read from Input/ by filename.
+#
+# First run with the same project directory in R and Python.
+# 1. Run the R setup, then the statements inside the first if (Primera_vez) branch
+#    through the export of Seurat_merged_RAW_for_Py.h5ad to the existing
+#    Resultados/Joined_datasets/Integration_methods_lab/scVI/Sin_GT_With_Python/ directory.
+# 2. Keep Seurat_merged in the same R session and run Supplementary_S2_scVI.py
+#    to generate cell_annotation_manual.csv.
+# 3. Run the remaining statements inside the first branch from "Read CSV with annotations",
+#    then run the sections after the first if/else block.
+# 4. Run Supplementary Tables 3 and 4 using the H5AD outputs from R and Python.
+# A full R run stops after the export if the annotation CSV is missing.
 # Machine: Margaret
 
 ###############################################################################
@@ -245,6 +263,8 @@ if (Primera_vez) {
         )
     }
 
+    # First run: pause here and run Supplementary_S2_scVI.py to generate the CSV.
+    # Resume at the CSV read below in the same R session with Seurat_merged in memory.
     # Read CSV with annotations
     annotations <- read.csv(.input_path(project_dir, "Resultados", "Joined_datasets", "Integration_methods_lab", "cell_annotation_manual.csv"))
 

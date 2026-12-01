@@ -5,6 +5,12 @@
 # Author: Sergio Cámara Peña
 # Date: 09/06/2025
 # Version: FINAL
+# Additional info: Run after Supplementary_S2_Methods.R exports Seurat_merged_RAW_for_Py.h5ad.
+# Under Resultados/Joined_datasets/, this script reads the raw export from Integration_methods_lab/scVI/Sin_GT_With_Python/
+# and Raw_Atlas/Python_scVI_adata_big_V4_state4.h5ad from 2.6_Raw_data_obtainer.py.
+# It also reads Datasets_Metadata/scRNAseq_metadata_CARTs_v10.csv.
+# It writes cell_annotation_manual.csv for R in Integration_methods_lab/ and
+# Suplementaria_S2_scVI_state1.h5ad for Tables 3 and 4 alongside the raw export.
 # Machine: Margaret
 
 ###############################################################################

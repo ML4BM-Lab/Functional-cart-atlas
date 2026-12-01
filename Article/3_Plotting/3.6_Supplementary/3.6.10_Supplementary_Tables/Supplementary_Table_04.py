@@ -5,6 +5,19 @@
 # Author: Sergio Cámara Peña
 # Date: 09/06/2026
 # Version: FINAL
+# Additional info: Use the H5ADs below from Resultados/Joined_datasets/Integration_methods_lab/.
+# From Supplementary_S2_Methods.R
+# - Merged_WO_integration/Sin_GT/Seurat_merged_Integration_Methods.h5ad
+# - Harmony/Sin_GT/Seurat_harmony.h5ad
+# - LIGER/Sin_GT/Seurat_liger.h5ad
+# - STACAS/Sin_GT/Seurat_STACAS_integ2.h5ad
+# - Seurat_RPCA/Sin_GT/Seurat_RPCA_integ.h5ad
+# - fastMNN/Sin_GT/Seurat_fastMNN2.h5ad
+# From Supplementary_S2_scVI.py
+# - scVI/Sin_GT_With_Python/Suplementaria_S2_scVI_state1.h5ad
+# Inputs can also be read from Input/ by filename.
+# Writes adata_scIB_all_methods_embeddings.h5ad and
+# resultados_benchmark_scIB_all_methods_*.csv under scIB_Merged/.
 # Machine: Margaret
 
 ###############################################################################
