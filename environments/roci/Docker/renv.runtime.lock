@@ -5041,6 +5041,44 @@
       "Maintainer": "Hadley Wickham <hadley@posit.co>",
       "Repository": "CRAN"
     },
+    "exact2x2": {
+      "Package": "exact2x2",
+      "Version": "1.7.0",
+      "Source": "Repository",
+      "Repository": "CRAN",
+      "Depends": [
+        "R (>= 2.10)",
+        "stats (>= 3.1.1)",
+        "exactci",
+        "ssanv"
+      ],
+      "Suggests": [
+        "testthat",
+        "Exact (>= 2.0)",
+        "ggplot2",
+        "grid",
+        "gridExtra"
+      ],
+      "NeedsCompilation": "no"
+    },
+    "exactci": {
+      "Package": "exactci",
+      "Version": "1.4-5",
+      "Source": "Repository",
+      "Repository": "CRAN",
+      "Depends": [
+        "stats",
+        "ssanv",
+        "testthat"
+      ],
+      "Suggests": [
+        "rmarkdown",
+        "BlakerCI",
+        "knitr",
+        "exact2x2"
+      ],
+      "NeedsCompilation": "no"
+    },
     "fANCOVA": {
       "Package": "fANCOVA",
       "Version": "0.6-1",
@@ -10790,6 +10828,17 @@
       "NeedsCompilation": "yes",
       "Author": "Constantin Ahlmann-Eltze [aut, cre] (ORCID: <https://orcid.org/0000-0002-3762-068X>)",
       "Maintainer": "Constantin Ahlmann-Eltze <artjom31415@googlemail.com>"
+    },
+    "ssanv": {
+      "Package": "ssanv",
+      "Version": "1.1",
+      "Source": "Repository",
+      "Repository": "CRAN",
+      "Depends": [
+        "R (>= 2.1.1)",
+        "stats"
+      ],
+      "NeedsCompilation": "no"
     },
     "statmod": {
       "Package": "statmod",

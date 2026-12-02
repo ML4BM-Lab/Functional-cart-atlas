@@ -103,13 +103,73 @@ if (!identical(python_version, expected_python)) {
 }
 script_path <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[[1L]])
 smoke_dir <- dirname(normalizePath(script_path))
+repo_dir <- dirname(dirname(smoke_dir))
+output_dir <- Sys.getenv("SMOKE_OUTPUT_DIR", file.path(tempdir(), "cart-atlas-smoke"))
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
+check_table_10_exact_ci <- function(repo_dir, output_dir) {
+  expected_versions <- c(exact2x2 = "1.7.0", exactci = "1.4-5", ssanv = "1.1",
+                         testthat = "3.2.3")
+  for (package in names(expected_versions)) {
+    actual <- utils::packageDescription(package, fields = "Version")
+    if (!identical(actual, expected_versions[[package]])) {
+      stop(sprintf("Expected %s %s, found %s", package, expected_versions[[package]], actual),
+           call. = FALSE)
+    }
+  }
+
+  project_dir <- tempfile("table-10-")
+  data_dir <- file.path(project_dir, "Resultados_Figuras", "Data")
+  dir.create(data_dir, recursive = TRUE)
+  on.exit(unlink(project_dir, recursive = TRUE), add = TRUE)
+  writeLines(
+    c("IACs,Severe ICANS,Mild ICANS", "IAC Yes,13,3", "IAC No,5,7"),
+    file.path(data_dir, "Supplementary_Table_10_Fisher_2x2.csv")
+  )
+
+  script <- file.path(repo_dir, "Article", "3_Plotting", "3.6_Supplementary",
+                      "3.6.10_Supplementary_Tables", "Supplementary_Table_10_Exact_CI.R")
+  status <- system2(file.path(R.home("bin"), "Rscript"),
+                    c("--vanilla", shQuote(script), "--project-dir", shQuote(project_dir)))
+  if (status != 0L) {
+    stop(sprintf("Table 10 exact CI script failed with exit status %d", status), call. = FALSE)
+  }
+
+  csv_path <- file.path(data_dir, "Supplementary_Table_10_Exact_CI.csv")
+  result <- utils::read.csv(csv_path, check.names = FALSE, colClasses = "character", fill = FALSE)
+  estimates <- c(Odds_Ratio = 91 / 15, P_Value = 0.04966764737931785,
+                 OR_Exact_CI_Low = 1.0045, OR_Exact_CI_High = 35.3006)
+  expected_columns <- c(names(estimates), "CI_Method", "Confidence_Level",
+                        "Multiplicity_Adjustment", "Exact2x2_Version")
+  if (nrow(result) != 1L || !identical(names(result), expected_columns)) {
+    stop("Table 10 exact CI output must have one row and the expected eight columns", call. = FALSE)
+  }
+
+  observed <- suppressWarnings(as.numeric(unlist(result[names(estimates)], use.names = FALSE)))
+  if (any(!is.finite(observed)) || any(abs(observed - estimates) > c(1e-10, 1e-10, 1e-4, 1e-4))) {
+    stop(sprintf("Unexpected Table 10 OR, p-value or CI: %s", paste(observed, collapse = ", ")),
+         call. = FALSE)
+  }
+  if (!identical(result$CI_Method, "Two-sided Fisher exact test inversion (minlike)") ||
+      !identical(result$Confidence_Level, "0.95") ||
+      !identical(result$Multiplicity_Adjustment, "None") ||
+      !identical(result$Exact2x2_Version, expected_versions[["exact2x2"]])) {
+    stop("Unexpected Table 10 exact CI method, confidence level, adjustment or package version",
+         call. = FALSE)
+  }
+  if (!file.copy(csv_path, file.path(output_dir, "table-10-exact-ci.csv"), overwrite = TRUE)) {
+    stop("Could not save the validated Table 10 exact CI result", call. = FALSE)
+  }
+  cat(sprintf("PASS Table 10 exact CI OR=%.12g p=%.12g minlike_95_CI=[%.6g,%.6g]\n",
+              observed[1L], observed[2L], observed[3L], observed[4L]))
+}
+
+check_table_10_exact_ci(repo_dir, output_dir)
 source(file.path(smoke_dir, "demo-helpers.R"))
 demo_sce <- read_demo_sce(demo_path, smoke_dir)
 demo_shape <- rev(dim(demo_sce))
-output_dir <- Sys.getenv("SMOKE_OUTPUT_DIR", file.path(tempdir(), "cart-atlas-smoke"))
-dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 run_dreamlet_example(demo_sce, output_dir)
-run_aucell_example(demo_sce, dirname(dirname(smoke_dir)), output_dir)
+run_aucell_example(demo_sce, repo_dir, output_dir)
 
 versions <- vapply(
   packages,

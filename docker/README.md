@@ -6,7 +6,7 @@ scripts under `Article/`.
 | Image | Main runtime | Auxiliary bridge | Validated size |
 |---|---|---|---:|
 | `functional-cart-atlas-python-roci:0.2.0` | Python 3.8.10 | — | 1,043,280,309 bytes |
-| `functional-cart-atlas-r-roci:0.2.0` | R 4.5.1 / Bioconductor 3.21 | Python 3.12.3 | 3,583,575,391 bytes |
+| `functional-cart-atlas-r-roci:0.2.1` | R 4.5.1 / Bioconductor 3.21 | Python 3.12.3 | 3,585,251,761 bytes |
 | `functional-cart-atlas-python-marg:0.2.1` | Python 3.8.10 | R 4.1.3 for rpy2/edgeR | 6,592,906,245 bytes |
 | `functional-cart-atlas-r-marg:0.2.1` | R 4.1.3 / Bioconductor 3.14 | Python 3.8.10 | 3,208,869,697 bytes |
 
@@ -46,7 +46,7 @@ The tested images are publicly available from GHCR:
 docker --context rootless pull \
   ghcr.io/ml4bm-lab/functional-cart-atlas-python-roci:0.2.0
 docker --context rootless pull \
-  ghcr.io/ml4bm-lab/functional-cart-atlas-r-roci:0.2.0
+  ghcr.io/ml4bm-lab/functional-cart-atlas-r-roci:0.2.1
 docker --context rootless pull \
   ghcr.io/ml4bm-lab/functional-cart-atlas-python-marg:0.2.1
 docker --context rootless pull \
@@ -70,7 +70,7 @@ docker --context rootless build --platform linux/amd64 \
 
 docker --context rootless build --platform linux/amd64 \
   --file docker/roci/Dockerfile.r \
-  --tag functional-cart-atlas-r-roci:0.2.0 \
+  --tag functional-cart-atlas-r-roci:0.2.1 \
   .
 
 docker --context rootless build --platform linux/amd64 \
@@ -85,6 +85,10 @@ docker --context rootless build --platform linux/amd64 \
 ```
 
 Omit `--context rootless` on a machine that intentionally uses its default Docker daemon. Keep `--platform linux/amd64` for the documented builds; changing this option alone does not make the pinned environments compatible with ARM/aarch64.
+
+The Rocinante R 0.2.1 build uses the published 0.2.0 image by digest and adds
+only the three pinned R packages needed for the Table 10 exact confidence
+interval.
 
 ## Run with project files
 
@@ -112,7 +116,7 @@ docker --context rootless run --rm \
 docker --context rootless run --rm \
   functional-cart-atlas-python-marg:0.2.1 python3 --version
 docker --context rootless run --rm \
-  functional-cart-atlas-r-roci:0.2.0 R --version
+  functional-cart-atlas-r-roci:0.2.1 R --version
 docker --context rootless run --rm \
   functional-cart-atlas-r-marg:0.2.1 R --version
 ```
@@ -150,7 +154,7 @@ docker --context rootless run --rm \
 
 docker --context rootless run --rm \
   --mount type=bind,source="$PWD",target=/repo,readonly \
-  functional-cart-atlas-r-roci:0.2.0 \
+  functional-cart-atlas-r-roci:0.2.1 \
   Rscript /repo/docker/smoke-tests/roci-r.R /repo/Atlas_DEMO.h5ad
 
 docker --context rootless run --rm \
@@ -358,9 +362,9 @@ uses a Docker context named `rootless`.
 
 - Rocinante Python: 53 exact distributions; all 14 marked Python scripts parsed
   and synthetic Scanpy, H5AD, plotting, Palantir and PyDESeq2 workflows passed.
-- Rocinante R: 313 exact R packages; all 27 marked R scripts parsed and their
-  principal Bioconductor, enrichment/JSON, plotting and reticulate/anndata
-  paths passed.
+- Rocinante R: 316 exact locked R packages; the reticulate/AnnData, robust
+  edgeR, dreamlet, AUCell and Table 10 exact confidence interval smoke checks
+  passed.
 - Margaret Python: 135 exact distributions; all 40 marked Python scripts parsed
   and Scanpy Seurat-v3 HVG, scIB, BBKNN, PyTorch, scVI/scArches, Milo/edgeR,
   TBB, H5AD and rpy2 paths passed.

@@ -12,6 +12,7 @@ on:
       - "Atlas_DEMO.h5ad"
       - "Article/5_Atlas_Sharing/Github_Reduced/Github_Reduced.py"
       - "Article/3_Plotting/3.1_Figure_1/1D.py"
+      - "Article/3_Plotting/3.6_Supplementary/3.6.10_Supplementary_Tables/Supplementary_Table_10_Exact_CI.R"
       - "Article/3_Plotting/3.7_Additional_Scripts/AUCell_CD8_IL10_CR.R"
       - "Article/Input/Firmas_Atlas.csv"
   push:
@@ -24,6 +25,7 @@ on:
       - "Atlas_DEMO.h5ad"
       - "Article/5_Atlas_Sharing/Github_Reduced/Github_Reduced.py"
       - "Article/3_Plotting/3.1_Figure_1/1D.py"
+      - "Article/3_Plotting/3.6_Supplementary/3.6.10_Supplementary_Tables/Supplementary_Table_10_Exact_CI.R"
       - "Article/3_Plotting/3.7_Additional_Scripts/AUCell_CD8_IL10_CR.R"
       - "Article/Input/Firmas_Atlas.csv"
 
