@@ -82,7 +82,6 @@ import seaborn as sns
 import pandas as pd
 import numpy as np
 from scipy.stats import fisher_exact
-from scipy.stats.contingency import odds_ratio
 
 # %% Set a random seed
 random.seed(2504)
@@ -122,7 +121,7 @@ df.set_index('Norm_Patient_Name', inplace=True)
 contingency_table = pd.crosstab(df["ICANS_Grade_Range"], df["IACs"])
 print(contingency_table)
 
-# %% Perform Fisher’s exact test + 95% CI for odds ratio
+# %% Perform Fisher's exact test
 
 # Reorder table explicitly to avoid mistakes
 # Rows: ICANS severity
@@ -159,12 +158,7 @@ print(table_2x2)
 # Fisher exact test
 oddsratio, p_value = fisher_exact(table_2x2)
 
-# 95% CI for the odds ratio
-or_result = odds_ratio(table_2x2, kind="sample")
-ci = or_result.confidence_interval(confidence_level=0.95)
-
 print("\nOdds ratio:", oddsratio)
-print("95% CI:", ci.low, "-", ci.high)
 print("p-value:", p_value)
 
 # %% Save supplementary table data
@@ -180,8 +174,6 @@ pd.DataFrame(
 ).to_csv(_output_path(output_dir, "Supplementary_Table_10_Fisher_2x2.csv"), index_label="IACs")
 pd.DataFrame([{
     "Odds_Ratio": oddsratio,
-    "OR_95_CI_Low": ci.low,
-    "OR_95_CI_High": ci.high,
     "P_Value": p_value,
 }]).to_csv(_output_path(output_dir, "Supplementary_Table_10_Fisher.csv"), index=False)
 
