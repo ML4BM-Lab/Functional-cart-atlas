@@ -129,13 +129,49 @@ check_table_10_exact_ci <- function(repo_dir, output_dir) {
 
   script <- file.path(repo_dir, "Article", "3_Plotting", "3.6_Supplementary",
                       "3.6.10_Supplementary_Tables", "Supplementary_Table_10_Exact_CI.R")
-  status <- system2(file.path(R.home("bin"), "Rscript"),
-                    c("--vanilla", shQuote(script), "--project-dir", shQuote(project_dir)))
-  if (status != 0L) {
-    stop(sprintf("Table 10 exact CI script failed with exit status %d", status), call. = FALSE)
+  csv_path <- file.path(data_dir, "Supplementary_Table_10_Exact_CI.csv")
+  study_csv_path <- file.path(data_dir, "Supplementary_Table_10_Study_Stratified.csv")
+  study_counts_path <- file.path(project_dir, ".Supplementary_Table_10_Study_Counts.csv")
+  run_analysis <- function() {
+    suppressWarnings(system2(
+      file.path(R.home("bin"), "Rscript"),
+      c("--vanilla", shQuote(script), "--project-dir", shQuote(project_dir)),
+      stdout = TRUE, stderr = TRUE
+    ))
+  }
+  check_input_failure <- function(message) {
+    log <- run_analysis()
+    if (is.null(attr(log, "status")) || !any(grepl(message, log, fixed = TRUE)) ||
+        any(file.exists(c(csv_path, study_csv_path)))) {
+      stop(paste("Table 10 input failure check failed:", paste(log, collapse = "\n")), call. = FALSE)
+    }
   }
 
-  csv_path <- file.path(data_dir, "Supplementary_Table_10_Exact_CI.csv")
+  check_input_failure("run Supplementary_Table_10.py first with the same project directory")
+  reference <- data.frame(
+    Study_ID = c("Deng_et_al", "Li_X_Cancer_Cell_letter_et_al", "Sheih_et_al"),
+    IAC_Yes_ICANS_3_4 = c(9L, 4L, 0L),
+    IAC_Yes_ICANS_1_2 = c(1L, 2L, 0L),
+    IAC_No_ICANS_3_4 = c(3L, 1L, 1L),
+    IAC_No_ICANS_1_2 = c(3L, 3L, 1L)
+  )
+  inconsistent <- reference
+  inconsistent$IAC_Yes_ICANS_3_4[[1L]] <- 8L
+  utils::write.csv(inconsistent, study_counts_path, row.names = FALSE)
+  check_input_failure("Study counts must be non-empty and sum to the global Fisher table")
+  if (!file.exists(study_counts_path)) {
+    stop("Table 10 removed invalid study counts before successful processing.", call. = FALSE)
+  }
+
+  utils::write.csv(reference, study_counts_path, row.names = FALSE)
+  log <- run_analysis()
+  if (!is.null(attr(log, "status"))) {
+    stop(paste("Table 10 exact CI script failed:", paste(log, collapse = "\n")), call. = FALSE)
+  }
+  if (file.exists(study_counts_path)) {
+    stop("Table 10 left temporary study counts after successful processing.", call. = FALSE)
+  }
+
   result <- utils::read.csv(csv_path, check.names = FALSE, colClasses = "character", fill = FALSE)
   estimates <- c(Odds_Ratio = 91 / 15, P_Value = 0.04966764737931785,
                  OR_Exact_CI_Low = 1.0045, OR_Exact_CI_High = 35.3006)
@@ -157,10 +193,32 @@ check_table_10_exact_ci <- function(repo_dir, output_dir) {
     stop("Unexpected Table 10 exact CI method, confidence level, adjustment or package version",
          call. = FALSE)
   }
+  strata <- utils::read.csv(study_csv_path, check.names = FALSE, fill = FALSE)
+  study_result_columns <- replace(expected_columns, 2L, "P_Value_Unadjusted")
+  study_input_columns <- append(names(reference), "N_Patients", after = 1L)
+  if (!identical(names(strata), c(study_input_columns, study_result_columns, "OR_CI_Status")) ||
+      !identical(strata[names(reference)], reference) ||
+      !identical(strata$N_Patients, c(16L, 10L, 2L))) {
+    stop("Unexpected Table 10 study output schema, counts or sample sizes.", call. = FALSE)
+  }
+  expected_study_estimates <- rbind(
+    c(9, 0.11813186813186816, 0.6095, 256.6782),
+    c(6, 0.52380952380952395, 0.3152, 191.9845),
+    c(NA_real_, 1, NA_real_, NA_real_)
+  )
+  observed_study_estimates <- unname(as.matrix(strata[study_result_columns[1:4]]))
+  if (!isTRUE(all.equal(observed_study_estimates, expected_study_estimates, tolerance = 1e-10)) ||
+      !identical(strata$OR_CI_Status, c("Estimable", "Estimable", "Not estimable - no variation in IAC status")) ||
+      !all(vapply(study_result_columns[5:8], function(column) {
+        identical(as.character(strata[[column]]), rep(result[[column]], nrow(strata)))
+      }, logical(1L)))) {
+    stop("Unexpected Table 10 study OR, p-value, CI, status or method metadata.", call. = FALSE)
+  }
+
   if (!file.copy(csv_path, file.path(output_dir, "table-10-exact-ci.csv"), overwrite = TRUE)) {
     stop("Could not save the validated Table 10 exact CI result", call. = FALSE)
   }
-  cat(sprintf("PASS Table 10 exact CI OR=%.12g p=%.12g minlike_95_CI=[%.6g,%.6g]\n",
+  cat(sprintf("PASS Table 10 exact CI OR=%.12g p=%.12g minlike_95_CI=[%.6g,%.6g] studies=3\n",
               observed[1L], observed[2L], observed[3L], observed[4L]))
 }
 
