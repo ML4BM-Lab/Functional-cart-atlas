@@ -362,7 +362,7 @@ uses a Docker context named `rootless`.
 
 ## Validation summary
 
-- Rocinante Python: 53 exact distributions; all 14 marked Python scripts parsed
+- Rocinante Python: 53 exact distributions; all 15 marked Python scripts parsed
   and synthetic Scanpy, H5AD, plotting, Palantir and PyDESeq2 workflows passed.
 - Rocinante R 0.2.1: 316 exact locked R packages; the reticulate/AnnData, robust
   edgeR, dreamlet, AUCell and Table 10 exact confidence interval smoke checks
