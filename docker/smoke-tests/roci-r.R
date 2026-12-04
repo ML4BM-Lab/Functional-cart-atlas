@@ -223,6 +223,8 @@ check_table_10_exact_ci <- function(repo_dir, output_dir) {
 }
 
 check_table_10_exact_ci(repo_dir, output_dir)
+source(file.path(smoke_dir, "note2-helpers.R"))
+run_note2_example(repo_dir, output_dir)
 source(file.path(smoke_dir, "demo-helpers.R"))
 demo_sce <- read_demo_sce(demo_path, smoke_dir)
 demo_shape <- rev(dim(demo_sce))

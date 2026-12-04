@@ -1,7 +1,7 @@
 # Runtime closure for the Python scripts marked "# Machine: Rocinante" under
 # Article/. The package set and versions were derived from installed
-# distribution metadata in the validated image. The full workstation snapshot
-# is available at environments/roci/Original/requirements.txt.
+# distribution metadata in the validated image. See
+# environments/roci/Full/ for the broad Python reference and profile.
 
 anndata==0.9.2
 contourpy==1.1.1

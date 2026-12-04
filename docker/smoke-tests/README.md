@@ -34,9 +34,13 @@ for 14 days, excluding the model cache.
 | Image | Real operations exercised |
 |---|---|
 | Rocinante Python 0.2.0 | Demo contract, Scanpy and H5AD operations, complete synthetic PyDESeq2 fit and contrast. |
-| Rocinante R 0.2.1 | Count-preserving AnnData/SCE conversion, robust edgeR, paired dreamlet fit, seeded AUCell rankings and AUC calculation, Table 10 exact Fisher confidence interval. |
+| Rocinante R 0.2.2 | Count-preserving AnnData/SCE conversion, robust edgeR, paired dreamlet fit, seeded AUCell rankings and AUC calculation, Table 10 exact Fisher confidence interval, and Supplementary Note 2 imputation and pooling on deterministic synthetic patient data. |
 | Margaret Python 0.2.1 | Demo contract, Seurat-v3 HVG, TBB, complete synthetic Milo robust-DA route, published scVI CPU inference, original Figure 1D script. |
 | Margaret R 0.2.1 | Demo contract and count-preserving SCE conversion, robust edgeR, Seurat raster plotting and FastMNN. |
+
+The Note 2 example uses the validated Table 10 output, checks both missingness
+scenarios and verifies pooling against the completed-data fits. It writes
+`note-2-icans.csv` and does not read the full atlas or original patient data.
 
 `demo_contract.py` verifies the 90 MiB limit, file and matrix checksums, unique
 identifiers, original sparse integer counts, all eleven cell types, embeddings,

@@ -193,7 +193,7 @@ ggsave(p_General, _output_path(figures_dir, "2H.pdf"))
 
 print(p_General)
 
-## Get the values in proportions just to check
+## Extract cell type proportions by sex and response group.
 p_General # Transcriptomics of general group
 NR_females_General = proportions_General[(proportions_General['Sex'] == 'F') & (proportions_General['Max_Response'] == 'NR')]
 CR_females_General = proportions_General[(proportions_General['Sex'] == 'F') & (proportions_General['Max_Response'] == 'CR')]

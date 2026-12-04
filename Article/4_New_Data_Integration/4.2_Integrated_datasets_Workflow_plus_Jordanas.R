@@ -538,7 +538,7 @@ saveRDS(Seurat_merged, .output_path(project_dir, "Resultados", "Joined_datasets"
 .current_dir <- file.path(project_dir, "Resultados", "Joined_datasets", "Integration", "Python-Celltypist", "V5")
 ## Create or load h5ad file if needed
 if (Create_h5ad) {
-    # Here I remove unnecesary slots that produce some errors in Python
+    # Export counts and metadata without Seurat slots that cause errors in Python.
     Seurat_merged2 <- CreateSeuratObject(Seurat_merged$RNA@counts)
     Seurat_merged2@meta.data <- Seurat_merged@meta.data
     SaveH5Seurat(Seurat_merged2, filename = .output_path(.current_dir, "Seurat_merged_V5.h5Seurat"))

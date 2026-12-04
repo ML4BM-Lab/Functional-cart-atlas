@@ -201,7 +201,7 @@ else:
     adata = sc.read_h5ad(_input_path(_current_dir, "Python_scVI_adata_V4_state1.h5ad"))
     print("Correctly loaded")
 
-# %% I paused to check the resolutions using Clustree
+# %% Optional inspection of clustering resolutions with clustree
 if False:
     import invoke
     import os
@@ -213,7 +213,7 @@ if False:
     ADATA_PATH = _require_path(project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'scVI' / 'V4' / 'Python_scVI_adata_V4_state1.h5ad')
     CLUSTREE_OUT = project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'scVI' / 'V4' / 'Clustree_resolutions' / 'clustree.png'
     Carrera = invoke.run(f"Rscript {CLUSTREE_SCRIPT} {ADATA_PATH} {CLUSTREE_OUT}")
-# After examining the resulting graph, I decided to use resolution 0.3
+# The low-resolution annotation uses Leiden resolution 0.3, selected with clustree.
 
 # %% UMAP plots save
 _current_dir = Path(project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'Plots' / 'V4' / 'scVI_integ')
@@ -471,7 +471,8 @@ sc.pl.umap(adata, color=("HBB", "HBA1", "HBA2", "HBD", "HBM", "AHSP", "ALAS2", "
 
 sc.tl.score_genes(adata, gene_list=["HBB", "HBA1", "HBA2", "HBD", "HBM", "AHSP", "ALAS2", "CA1", "SLC4A1", "IFIT1B", "TRIM58", "SELENBP1", "TMCC2"], score_name="score_ery")
 sc.pl.umap(adata, color="score_ery", frameon=False, ncols=2, vmin=0, vmax="p99", save="Erythroid_contamination_2.png")
-# There are erythocytes that should be removed. But I don't see contamination in the rest, they are only expressing HBB in a much lower manner.
+# Erythrocytes are removed below. Other cells show much lower HBB expression
+# without clear evidence of erythroid contamination.
 
 sc.tl.score_genes(adata, gene_list=['CASP3', 'CASP8', 'BAD', 'FAS', 'PPP3CC', 'AKT1', 'TRAF2', 'BAK1', 'CSE1L', 'PPP3R1', 'TP53', 'BIRC2'], score_name="score_apop")
 sc.pl.umap(adata, color="score_apop", frameon=False, ncols=2, vmin=0, vmax="p99", save="Apoptosis_score.png")
@@ -486,11 +487,11 @@ sc.settings.figdir = _current_dir
 sc.pl.stacked_violin(adata, var_names=["C1QA", "PSAP", "TGFBI", "BCL2A1", "JAKMIP2", "OTOA", "PLPP3", "CXCL8"], groupby='leiden_Res_0.3', title="Extra monocytes markers", save="Extra_monocytes_markers.pdf") # Extra monocytes markers
 sc.pl.umap(adata, color=["C1QA", "PSAP", "TGFBI", "BCL2A1", "JAKMIP2", "OTOA", "PLPP3", "CXCL8"], frameon=False, ncols=2, vmin=0, vmax="p99", save="Extra_monocytes_markers.png") # Extra monocytes markers
 
-sc.pl.stacked_violin(adata, var_names=["CD68", "LYZ", "SPI1", "LILRB4", "SIRPA"], groupby='leiden_Res_0.3', save="1_IACs.pdf") # First IACs graph (look at Deng's paper)
-sc.pl.umap(adata, color=["CD68", "LYZ", "SPI1", "LILRB4", "SIRPA"], frameon=False, ncols=2, vmin=0, vmax="p99", save="1_IACs.png") # First IACs graph (look at Deng's paper)
+sc.pl.stacked_violin(adata, var_names=["CD68", "LYZ", "SPI1", "LILRB4", "SIRPA"], groupby='leiden_Res_0.3', save="1_IACs.pdf") # IAC marker set 1; see Deng et al.
+sc.pl.umap(adata, color=["CD68", "LYZ", "SPI1", "LILRB4", "SIRPA"], frameon=False, ncols=2, vmin=0, vmax="p99", save="1_IACs.png") # IAC marker set 1; see Deng et al.
 
-sc.pl.stacked_violin(adata, var_names=["IL1B", "CXCL8"], groupby='leiden_Res_0.3', save="2_IACs.pdf") # Second IACs graph (look at Deng's paper)
-sc.pl.umap(adata, color=["IL1B", "CXCL8"], frameon=False, ncols=2, vmin=0, vmax="p99", save="2_IACs.png") # Second IACs graph (look at Deng's paper)
+sc.pl.stacked_violin(adata, var_names=["IL1B", "CXCL8"], groupby='leiden_Res_0.3', save="2_IACs.pdf") # IAC marker set 2; see Deng et al.
+sc.pl.umap(adata, color=["IL1B", "CXCL8"], frameon=False, ncols=2, vmin=0, vmax="p99", save="2_IACs.png") # IAC marker set 2; see Deng et al.
 
 # %% Remove erytrocytes detected in Atlas
 Hemo_list1 = adata[adata[: , 'HBB'].X > 0.5, :].obs_names
@@ -594,10 +595,10 @@ _current_dir.mkdir(parents=True, exist_ok=True)
 sc.settings.figdir = _current_dir
 
 cl_annotation_low = {
-    "0": "CD4 memory", # Subclusterize (Missing for example T regs)
-    "1": "CD8 cytotoxic", # Subclusterize a bit to check subpopulations
+    "0": "CD4 memory", # Subclustering distinguishes populations such as regulatory T cells.
+    "1": "CD8 cytotoxic", # Input to CD8 subclustering.
     "2": "Proliferative T cells",
-    "3": "CD4+ CD8+ high-GATA3", # Subclusterize mix between CD4 and CD8 cells
+    "3": "CD4+ CD8+ high-GATA3", # Input to subclustering of mixed CD4 and CD8 cells.
     "4": "Ribosomal enriched",
     "5": "Monocyte-like T cells",
     "6": "Apoptotic T cells"

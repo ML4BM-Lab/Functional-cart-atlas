@@ -42,10 +42,10 @@ docker/
 environments/
 ├─ marg/
 │  ├─ Docker/                        Reduced, tested Docker runtime dependencies.
-│  └─ Original/                      Original Margaret environment snapshots.
+│  └─ Full/                          Broad Margaret environment reference.
 └─ roci/
    ├─ Docker/                        Reduced, tested Docker runtime dependencies.
-   └─ Original/                      Original Rocinante environment snapshots.
+   └─ Full/                          Broad Rocinante environment reference.
 
 figures/                             Figures displayed in this README.
 Atlas_DEMO.h5ad                      Small demo dataset used by the smoke tests.
@@ -101,7 +101,7 @@ table below.
 | Environment | Runtime | Public image |
 |-------------|---------|--------------|
 | Rocinante | Python 3.8.10 | `ghcr.io/ml4bm-lab/functional-cart-atlas-python-roci:0.2.0` |
-| Rocinante | R 4.5.1 | `ghcr.io/ml4bm-lab/functional-cart-atlas-r-roci:0.2.1` |
+| Rocinante | R 4.5.1 | `ghcr.io/ml4bm-lab/functional-cart-atlas-r-roci:0.2.2` |
 | Margaret | Python 3.8.10 | `ghcr.io/ml4bm-lab/functional-cart-atlas-python-marg:0.2.1` |
 | Margaret | R 4.1.3 | `ghcr.io/ml4bm-lab/functional-cart-atlas-r-marg:0.2.1` |
 
@@ -148,8 +148,9 @@ Each image has a dedicated test under `docker/smoke-tests/`. The same tests run
 locally and in GitHub Actions against `Atlas_DEMO.h5ad`.
 
 These smoke tests check essential runtime, package, bridge and demo-file
-operations, including worked dreamlet and AUCell analyses, CPU inference with
-the published scVI weights, and regeneration of Figure 1D on the demo subset.
+operations, including worked dreamlet and AUCell analyses, Supplementary Note 2
+imputation and pooling, CPU inference with the published scVI weights, and
+regeneration of Figure 1D on the demo subset.
 The model test downloads only the checksum-pinned weights (about 9.36 MB),
 not the 15.5 GB training AnnData. The tests do not replace end-to-end
 reproduction of every scientific analysis in `Article/`. See the
@@ -207,10 +208,9 @@ bioRxiv 2025.10.11.681788; doi: https://doi.org/10.1101/2025.10.11.681788
 
 All analyses were conducted using **Python (v3.8.10)** and **R (v4.5.1 / v4.1.3)** under **Ubuntu (20.04.6 LTS / 20.04.4 LTS)**.  
 
-Exact environment records are available under `environments/`:
-`environments/*/Original/` preserves the original workstation snapshots, while
-`environments/*/Docker/` contains the reduced, tested runtime dependencies used
-to build the Docker images.
+The [environment guide](environments/README.md#dependency-files) describes the
+broad references under `environments/*/Full/` and the reduced Docker build
+inputs under `environments/*/Docker/`, including the auxiliary bridges.
 
 Package versions are listed below as referenced in the *Online Methods* section of the manuscript:
 

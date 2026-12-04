@@ -143,7 +143,7 @@ source(.input_path(.current_dir, "add_NTotalGenes.R"))
 ## Set random seed
 set.seed(2504)
 
-# Go to AUCell_CD8_IL10_CR.R and AUCell_CD8_IL10_NR.R if you want to change something of the code - In there you will find all additional graphics and tests.
+# See AUCell_CD8_IL10_CR.R and AUCell_CD8_IL10_NR.R for additional plots and tests.
 
 .current_dir <- file.path(project_dir, "Resultados", "AUCell_CD8_IL10_NR")
 auc_long_NR <- readRDS(.input_path(.current_dir, "auc_long_NR.RDS"))
@@ -151,7 +151,7 @@ auc_long_NR <- readRDS(.input_path(.current_dir, "auc_long_NR.RDS"))
 .current_dir <- file.path(project_dir, "Resultados", "AUCell_CD8_IL10_CR")
 auc_long_CR <- readRDS(.input_path(.current_dir, "auc_long_CR.RDS"))
 
-# Define which categories do I want to keep
+# Select the cell type categories included in the figure.
 tipos_keep <- c("CD4 central memory", "CD4 effector memory", "CD8 cytotoxic", "CD8 effector memory", "Proliferative T cells", "Regulatory T cells")
 
 auc_long_NR <- auc_long_NR %>%

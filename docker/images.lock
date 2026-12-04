@@ -7,7 +7,7 @@
     },
     {
       "id": "roci-r",
-      "image": "ghcr.io/ml4bm-lab/functional-cart-atlas-r-roci@sha256:1bb5ad5e187b8362ea6289b79457f0ec50b5d92135f2cbe5398545314e3ae918"
+      "image": "ghcr.io/ml4bm-lab/functional-cart-atlas-r-roci@sha256:3ee87c261d20e37b6afa3eab1e0cd9ce6926a7021e54888fe0b4936d76ee680e"
     },
     {
       "id": "marg-python",

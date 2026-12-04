@@ -1,5 +1,5 @@
 # Tested runtime closure for scripts marked `# Machine: Margaret`.
-# The full workstation snapshot is at environments/marg/Original/requirements.txt.
+# See environments/marg/Full/ for the broad Python reference and profile.
 # milopy 0.1.1 is reconstructed from the immutable official commit because its
 # PyPI artifact is unavailable.
 # jaxlib 0.4.12 is installed from the official JAX wheel archive.

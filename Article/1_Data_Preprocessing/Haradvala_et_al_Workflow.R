@@ -137,7 +137,7 @@ if (TRUE) {
     Filtered_reduced_authors_meta <- read.csv(.input_path(.current_dir, "Haradvala_filtered_metadata.csv"), row.names = 1)
     Filtered_reduced_authors_meta_splited <- split(Filtered_reduced_authors_meta, Filtered_reduced_authors_meta$channel)
 
-    # I only want to keep the multiplexed ones
+    # Keep the 32 multiplexed channels.
     Filtered_reduced_authors_meta_splited <- Filtered_reduced_authors_meta_splited[1:32]
 
     for (contador in names(Filtered_reduced_authors_meta_splited)) {

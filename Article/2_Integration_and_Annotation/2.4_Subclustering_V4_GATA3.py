@@ -124,7 +124,7 @@ if False:
     CLUSTREE_OUT = project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'Subclustering_V4' / 'Clustree_res' / 'clustree_GATA3.png'
     Carrera = invoke.run(f"Rscript {CLUSTREE_SCRIPT} {ADATA_PATH} {CLUSTREE_OUT}")
 
-# After examining the resulting graph, I decided to use 0.3 resolution
+# Downstream GATA3 plots use Leiden resolution 0.3, selected using the clustree graph.
 
 # %% Clustering Plots --- GATA3 subclustering UMAP
 _current_dir = Path(project_dir / 'Resultados' / 'Joined_datasets' / 'Integration' / 'Plots' / 'V4' / 'Subclustering' / 'GATA3')

@@ -8,8 +8,21 @@ For ready-to-use environments, see the [Docker guide](../docker/README.md).
 `marg` identifies Margaret; `roci` identifies Rocinante. Select the profile using
 the analysis script’s `# Machine:` header.
 
-The following files exist under both `environments/marg/Docker/` and
-`environments/roci/Docker/`:
+The [Rocinante](roci/Full/) and [Margaret](marg/Full/) `Full/` directories
+describe the broad analysis environments, including packages omitted from
+the Docker images.
+
+| File in `Full/` | Purpose |
+|---|---|
+| `requirements.txt` | Broad pinned set of pip-managed Python packages. |
+| `renv.lock` | Broad R package set, including source records and the R and Bioconductor versions. |
+| `profile.json` | Interpreter and platform details, system-provided Python distributions, R library selection and references to auxiliary bridges. |
+
+`Full/` documents package versions and runtime details; use the published Docker
+images for ready-to-use environments.
+
+Each `Docker/` directory contains the reduced build inputs for the analysis
+and validation workflows covered by its images:
 
 | File | Purpose |
 |---|---|
@@ -20,10 +33,9 @@ The following files exist under both `environments/marg/Docker/` and
 Margaret additionally provides `marg/Docker/renv.python-bridge.lock`, containing
 the R dependencies used through rpy2 by its Python environment.
 
-`Original/` preserves historical workstation snapshots: `requirements.txt`,
-`renv.lock`, `r_package_versions.csv`, and the Python version record. These
-snapshots are not consumed by the Dockerfiles and are not interchangeable with
-the curated runtime manifests.
+The Dockerfiles use these reduced inputs, not `Full/`. Shared packages use
+the same pins within a runtime profile. Auxiliary bridges are separate
+components with their own interpreters and dependencies.
 
 Both Python analysis environments use Python **3.8.10**. The Python interpreter
 embedded through reticulate is a separate component, described below.
