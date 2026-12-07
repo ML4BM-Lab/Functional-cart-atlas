@@ -191,57 +191,65 @@ filtered_sce <- filtered_sce[, complete.cases(colData(filtered_sce)$Max_Response
 print((filtered_sce %>% dim())[2])
 colData(filtered_sce)$Max_Response %>% table(useNA = "ifany")
 
-# Reorder the levels 
-colData(filtered_sce)$Time_Point_Ranges <- factor(colData(filtered_sce)$Time_Point_Ranges, levels = c("Infusion_Product", "<2_weeks"), ordered = TRUE)
+# Use treatment coding, with infusion product and CR as the reference levels.
+colData(filtered_sce)$Time_Point_Ranges <- factor(
+    colData(filtered_sce)$Time_Point_Ranges,
+    levels = c("Infusion_Product", "<2_weeks"), labels = c("IP", "Early")
+)
 colData(filtered_sce)$Age_Range <- factor(colData(filtered_sce)$Age_Range, levels = c("<20", "20-40", "40-60", ">60"), ordered=TRUE)
 colData(filtered_sce)$Max_Response <- factor(colData(filtered_sce)$Max_Response, levels = c("NR", "PR", "CR"), ordered=TRUE)
 
 pb <- aggregateToPseudoBulk(filtered_sce,
     assay = "counts",     
-    cluster_id = "Anytime_CR",  
+    cluster_id = "manual_celltype_annotation_high",
     sample_id = "Product_norm", 
     BPPARAM = SnowParam(6, progressbar=TRUE))
+stopifnot(identical(assayNames(pb), "CD8 cytotoxic"),
+    "Anytime_CR" %in% names(colData(pb)))
+pb$Response_Group <- factor(pb$Anytime_CR, levels = c("Yes", "No"),
+    labels = c("CR", "NRPR"))
+stopifnot(!anyNA(pb$Response_Group), !anyNA(pb$Time_Point_Ranges),
+    !anyNA(pb$Norm_Patient_Name))
 
-colData(pb) %>% colnames()
-
-form <- ~ Time_Point_Ranges + Age_Range + Sex
-C = canCorPairs(form, colData(pb))
-
-plotCorrMatrix(C)
-dev.off()
-
-plotCorrMatrix(C)
-dev.off()
-
-form = ~ Time_Point_Ranges + (1|Age_Range) + (1|Sex)
-
+form <- ~ Time_Point_Ranges * Response_Group + (1 | Norm_Patient_Name)
+options(contrasts = c("contr.treatment", "contr.poly"))
 res.proc = processAssays(pb, form, 
   min.samples = 5,
   BPPARAM=SnowParam(12, progressbar=TRUE))
 
 details(res.proc)
 
-vp.lst = fitVarPart( res.proc, form, 
-  BPPARAM=SnowParam(12, progressbar=TRUE)) 
+within_groups <- c(Time_Point_RangesEarly = "Yes", Early_vs_IP_NRPR = "No")
+interaction_contrast <- "Time_Point_RangesEarly:Response_GroupNRPR"
+nrpr_contrast <- c(Early_vs_IP_NRPR = paste(
+    "Time_Point_RangesEarly +", paste0("`", interaction_contrast, "`")))
 
-
-plotVarPart(vp.lst, label.angle=60, ncol=4)   
-dev.off()
-
-
-res.dl = dreamlet(res.proc, form,
-    BPPARAM=SnowParam(12, progressbar=TRUE))
-
-res.dl
-
-plotVolcano( res.dl, coef = 'Time_Point_Ranges.L', ncol=4) 
-dev.off()
+# These contrasts are in the treatment-coded coefficient basis.
+res.dl <- dreamlet(res.proc, form, contrasts = nrpr_contrast,
+    BPPARAM = SnowParam(12, progressbar = TRUE))
+stopifnot(all(c(names(within_groups), interaction_contrast) %in% coefNames(res.dl)),
+    !any(details(res.dl)$formDropsTerms), !any(details(res.dl)$error_initial))
+print(details(res.dl))
 
 genes_a = c("ARAP2", "SIK3", "ZXDC", "AXIN1", "CBX4", "SMIM3", "STXBP1", "TRIP10", "LINC01943", "MSMO1")
-plotGeneHeatmap(res.dl, coef = "Time_Point_Ranges.L", genes = genes_a)
-dev.off()
+for (coef in names(within_groups)) {
+    print(plotVolcano(res.dl, coef = coef, ncol = 4))
+    dev.off()
+    print(plotGeneHeatmap(res.dl, coef = coef, genes = genes_a))
+    dev.off()
+    print(topTable(res.dl, coef = coef))
+}
 
-topTable(res.dl, coef = "Time_Point_Ranges.L")
+gene_collections <- list()
+
+zenith_within_groups <- function(collection) {
+    # Correct over both within-group contrasts in one call per collection.
+    result <- zenith_gsa(res.dl, collection, coefs = names(within_groups), n_genes_min = 20)
+    # The figure and table inputs retain their original response and coefficient labels.
+    result$assay <- factor(unname(within_groups[as.character(result$coef)]), levels = c("No", "Yes"))
+    result$coef <- "Time_Point_Ranges.L"
+    result[order(result$assay), , drop = FALSE]
+}
 
 ###################################################################################################################################################################################################
 ###################################################################################################################################################################################################
@@ -253,11 +261,8 @@ go.gs = getGenesets( org = "hsa",
                   gene.id.type = "SYMBOL", 
                   return.type = "GeneSetCollection")
 
-res.zenith = zenith_gsa( res.dl, go.gs, 
-              coef = 'Time_Point_Ranges.L', 
-              n_genes_min=20)
-
-res.zenith$assay = factor(res.zenith$assay, names(res.dl))
+gene_collections[["GO_Biological_Process_2023"]] <- go.gs
+res.zenith <- zenith_within_groups(go.gs)
 
 res.zenith <- add_NTotalGenes(res.zenith, go.gs)
 
@@ -305,11 +310,8 @@ go.gs = getGenesets( org = "hsa",
                   gene.id.type = "SYMBOL", 
                   return.type = "GeneSetCollection")
 
-res.zenith = zenith_gsa( res.dl, go.gs, 
-              coef = 'Time_Point_Ranges.L', 
-              n_genes_min=20)
-
-res.zenith$assay = factor(res.zenith$assay, names(res.dl))
+gene_collections[["KEGG_2021_Human"]] <- go.gs
+res.zenith <- zenith_within_groups(go.gs)
 
 res.zenith <- add_NTotalGenes(res.zenith, go.gs)
 
@@ -357,11 +359,8 @@ go.gs = getGenesets( org = "hsa",
                   gene.id.type = "SYMBOL", 
                   return.type = "GeneSetCollection")
 
-res.zenith = zenith_gsa( res.dl, go.gs, 
-              coef = 'Time_Point_Ranges.L', 
-              n_genes_min=20)
-
-res.zenith$assay = factor(res.zenith$assay, names(res.dl))
+gene_collections[["Reactome_2022"]] <- go.gs
+res.zenith <- zenith_within_groups(go.gs)
 
 res.zenith <- add_NTotalGenes(res.zenith, go.gs)
 
@@ -409,11 +408,8 @@ go.gs = getGenesets( org = "hsa",
                   gene.id.type = "SYMBOL", 
                   return.type = "GeneSetCollection")
 
-res.zenith = zenith_gsa( res.dl, go.gs, 
-              coef = 'Time_Point_Ranges.L', 
-              n_genes_min=20)
-
-res.zenith$assay = factor(res.zenith$assay, names(res.dl))
+gene_collections[["WikiPathway_2023_Human"]] <- go.gs
+res.zenith <- zenith_within_groups(go.gs)
 
 res.zenith <- add_NTotalGenes(res.zenith, go.gs)
 
@@ -553,11 +549,8 @@ gs14 <- GeneSet(setName="TricarboxylicAcidCycle", geneIds=Firma_TricarboxylicAci
 
 gsc <- GeneSetCollection(gs1, gs2, gs3, gs4, gs5, gs6, gs7, gs8, gs9, gs10, gs11, gs12, gs13, gs14)
 
-res.zenith = zenith_gsa( res.dl, gsc, 
-              coef = 'Time_Point_Ranges.L', 
-              n_genes_min=20)
-
-res.zenith$assay = factor(res.zenith$assay, names(res.dl))
+gene_collections[["Custom"]] <- gsc
+res.zenith <- zenith_within_groups(gsc)
 
 res.zenith <- add_NTotalGenes(res.zenith, gsc)
 
@@ -652,6 +645,9 @@ if(TRUE){
 } else{
   Final_result <- read.csv(.input_path(.current_dir, "Final_result_Fig_3H.csv"))
 }
+saveRDS(list(fit = res.dl, gene_collections = gene_collections,
+    interaction_contrast = interaction_contrast),
+    .output_path(.current_dir, "Dreamlet_CD8_Fig3h_joint.rds"))
 
 p6 <- plotZenithResults(Final_result, Inf, Inf, sortByGeneset = FALSE)
 

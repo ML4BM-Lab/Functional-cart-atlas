@@ -5,7 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 04/12/2024
 # Version: FINAL
-# Additional info: Run Dreamlet_CD8_short_anytime_CR.R first to generate Final_result_Fig_3H.csv.
+# Additional info: Run Dreamlet_CD8_short_anytime_CR.R first to generate Dreamlet_CD8_Fig3h_joint.rds.
 # Machine: Rocinante
 
 ###############################################################################
@@ -88,7 +88,7 @@ if (!nzchar(python_path) || !file.exists(python_path)) {
 }
 
 .generated_input_paths <- c(
-    file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR", "Final_result_Fig_3H.csv")
+    file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR", "Dreamlet_CD8_Fig3h_joint.rds")
 )
 
 .input_path <- function(directory, ...) {
@@ -140,35 +140,41 @@ set.seed(2504)
 
 ##### Read files #####
 .current_dir <- file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR")
-Final_result <- read.csv(.input_path(.current_dir, "Final_result_Fig_3H.csv")) # This object is generated in Dreamlet_CD8_short_anytime_CR.R script
-Final_result
+joint <- readRDS(.input_path(.current_dir, "Dreamlet_CD8_Fig3h_joint.rds"))
+stopifnot(length(joint$gene_collections) == 5L,
+    joint$interaction_contrast %in% coefNames(joint$fit))
 
-library(dplyr)
+# Use the gene-level time-by-response interaction from the same joint fit.
+all_routes <- dplyr::bind_rows(lapply(names(joint$gene_collections), function(collection) {
+    result <- zenith_gsa(joint$fit, joint$gene_collections[[collection]],
+        coefs = joint$interaction_contrast, n_genes_min = 20)
+    dplyr::mutate(result, library = collection)
+}))
+all_routes <- all_routes %>%
+    dplyr::rename(FDR_collection = FDR, p_two_sided = PValue) %>%
+    dplyr::mutate(FDR_global = p.adjust(p_two_sided, method = "BH"),
+        n_routes_global = sum(is.finite(p_two_sided)))
 
-df <- Final_result
-
-results <- df %>%
-  group_by(Geneset) %>%
-  summarise(
-    delta1 = dplyr::first(delta),
-    se1 = dplyr::first(se),
-    delta2 = dplyr::last(delta),
-    se2 = dplyr::last(se),
-    .groups = "drop"
-  ) %>%
-  mutate(
-    Z = (delta1 - delta2) / sqrt(se1^2 + se2^2),
-    pval = 1 - pnorm(abs(Z)), # One-tail test
-    sig = case_when(
-      pval <= 0.001  ~ "***",
-      pval <= 0.01   ~ "**",
-      pval <= 0.05   ~ "*",
-      TRUE           ~ "ns"
-    )
-  )
-
-results
-write.csv(results, .output_path(.current_dir, "Supplementary_Table_9.csv"))
+# Select the panel only after adjusting across all five collections.
+selected_routes <- data.frame(
+    program = c("OXPHOS", "Wnt", "TGF-beta receptor regulation"),
+    library = c("Custom", "WikiPathway_2023_Human", "GO_Biological_Process_2023"),
+    Geneset = c("Oxidative Phosphorylation", "ER224_Wnt_Signaling_Pathway_WP363",
+        "ER4809_Regulation_Of_Transforming_Growth_Factor_Beta_Receptor_Signaling_Pathway_(GO0017015)"),
+    previous_atlas_direction = c("Down", "Up", "Up")
+)
+results <- selected_routes %>%
+    dplyr::left_join(all_routes, by = c("library", "Geneset")) %>%
+    dplyr::mutate(p_one_sided = dplyr::if_else(previous_atlas_direction == "Down", p.less, p.greater),
+        sig = dplyr::case_when(
+            is.na(FDR_global) ~ NA_character_,
+            FDR_global <= 0.001 ~ "***",
+            FDR_global <= 0.01 ~ "**",
+            FDR_global <= 0.05 ~ "*",
+            TRUE ~ "ns"
+        ))
+print(results)
+write.csv(results, .output_path(.current_dir, "Supplementary_Table_9.csv"), row.names = FALSE)
 
 ################################
 ######## END OF SCRIPT #########

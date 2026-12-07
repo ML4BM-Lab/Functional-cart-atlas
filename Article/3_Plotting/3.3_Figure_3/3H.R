@@ -5,7 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 04/12/2024
 # Version: FINAL
-# Additional info: Run Dreamlet_CD8_short_anytime_CR.R first to generate Final_result_Fig_3H.csv.
+# Additional info: Run Supplementary_Table_09.R first to generate the interaction estimates.
 # Machine: Rocinante
 
 ###############################################################################
@@ -88,7 +88,7 @@ if (!nzchar(python_path) || !file.exists(python_path)) {
 }
 
 .generated_input_paths <- c(
-    file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR", "Final_result_Fig_3H.csv")
+    file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR", "Supplementary_Table_9.csv")
 )
 
 .input_path <- function(directory, ...) {
@@ -140,10 +140,16 @@ set.seed(2504)
 
 ##### Read files #####
 .current_dir <- file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR")
-Final_result <- read.csv(.input_path(.current_dir, "Final_result_Fig_3H.csv")) # This object is generated in Dreamlet_CD8_short_anytime_CR.R script
+Final_result <- read.csv(.input_path(.current_dir, "Supplementary_Table_9.csv")) # Interaction results for Fig. 3h
+required_columns <- c("coef", "delta", "se", "FDR_global")
+interaction_contrast <- "Time_Point_RangesEarly:Response_GroupNRPR"
+if (!all(required_columns %in% names(Final_result)) || nrow(Final_result) == 0L ||
+    anyNA(Final_result$coef) || !all(Final_result$coef == interaction_contrast)) {
+    stop("Run Supplementary_Table_09.R to generate the interaction table.", call. = FALSE)
+}
 Final_result
 
-# The values obtained here have been used to generate the final figure in GraphPad Prism 8.0.1
+# Use delta, se and FDR_global from this table for the interaction panel in GraphPad Prism.
 
 ################################
 ######## END OF SCRIPT #########

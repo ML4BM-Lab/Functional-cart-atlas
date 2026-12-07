@@ -167,7 +167,7 @@ comparison <- Final_result_all %>%
   ) %>%
   mutate(
     Z = (delta_IP - delta_MID) / sqrt(se_IP^2 + se_MID^2),
-    pval = 1 - pnorm(abs(Z)), # One-tail test
+    pval = 2 * pnorm(-abs(Z)), # Two-sided test
     sig = case_when(
       pval <= 0.001  ~ "***",
       pval <= 0.01   ~ "**",
