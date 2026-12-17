@@ -1,7 +1,7 @@
-check_note2_results <- function(rds_path, csv_path, table10_path) {
+check_note2_results <- function(rds_path, csv_path, table12_path) {
   object <- readRDS(rds_path)
   result <- utils::read.csv(csv_path, stringsAsFactors = FALSE)
-  reference <- utils::read.csv(table10_path, stringsAsFactors = FALSE)
+  reference <- utils::read.csv(table12_path, stringsAsFactors = FALSE)
   levels <- c("0", "1-2", "3-4")
   scenarios <- c("Intermittent missingness", "Full-cohort extrapolative analysis")
   reference_columns <- c("Odds_Ratio", "OR_Exact_CI_Low", "OR_Exact_CI_High", "P_Value")
@@ -14,7 +14,7 @@ check_note2_results <- function(rds_path, csv_path, table10_path) {
     identical(names(object$models), c("scenario_1", "scenario_2")),
     object$m == 50L, object$maxit == 20L, object$seed == 2504L,
     identical(object$icans_levels, levels),
-    identical(result$Analysis, c("Original complete-case Supplementary Table 10", scenarios)),
+    identical(result$Analysis, c("Original complete-case Supplementary Table 12", scenarios)),
     identical(result$Extrapolative, c(FALSE, FALSE, TRUE)),
     all(result$Multiplicity_adjustment == "None"),
     same_numbers(numeric_row(result[1, ], interval_columns),
@@ -119,7 +119,7 @@ run_note2_example <- function(repo_dir, output_dir) {
   )
   utils::write.csv(fixture, file.path(work, "IAC_ICANS_data_for_multiple_imputation.csv"),
                    row.names = FALSE, na = "")
-  reference <- file.path(output_dir, "table-10-exact-ci.csv")
+  reference <- file.path(output_dir, "table-12-exact-ci.csv")
   scripts <- file.path(repo_dir, "Article/3_Plotting/3.6_Supplementary/3.6.11_Supplementary_Notes/3.6.11.2_Supplementary_Note_2")
   run_script <- function(script, arguments) {
     log <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"),
@@ -129,7 +129,7 @@ run_note2_example <- function(repo_dir, output_dir) {
     if (!is.null(attr(log, "status"))) stop("Note 2 script failed: ", script, call. = FALSE)
   }
   run_script("02_Impute_ICANS.R", character())
-  run_script("03_Analyse_ICANS_Imputations.R", c("--table10-ci", shQuote(reference)))
+  run_script("03_Analyse_ICANS_Imputations.R", c("--table12-ci", shQuote(reference)))
   csv <- file.path(work, "Supplementary_Note_2_ICANS_Sensitivity_Results.csv")
   check_note2_results(file.path(work, "MI_imputation_models.RDS"), csv, reference)
   if (!file.copy(csv, file.path(output_dir, "note-2-icans.csv"), overwrite = TRUE)) {

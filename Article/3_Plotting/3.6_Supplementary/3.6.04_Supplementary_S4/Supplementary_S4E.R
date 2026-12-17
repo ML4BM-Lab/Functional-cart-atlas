@@ -5,8 +5,8 @@
 # Author: Nuria Planell - Sergio Cámara Peña
 # Date: 30/09/2025
 # Version: FINAL
-# Additional info: Run scProportiontest_S4E.py first to generate wy.csv, my.csv, wo.csv, and mo.csv.
-# Machine: Margaret
+# Additional info: Run IP_Composition_Patient_Analysis.py first with the same --project-dir.
+# Machine: Rocinante
 
 ###############################################################################
 ###############################################################################
@@ -60,6 +60,7 @@
 if (!interactive() && any(.path_args %in% c("-h", "--help"))) {
     cat("Path options:\n")
     cat("  --project-dir DIR   Project root (env: CART_ATLAS_PROJECT_DIR; default: Article directory)\n")
+    cat("  --contrasts-csv FILE   Linear contrast CSV (env: CART_ATLAS_ED4E_CSV)\n")
     quit(status = 0)
 }
 project_dir <- normalizePath(
@@ -76,64 +77,40 @@ if (!dir.exists(project_dir)) {
     )
 }
 
-.generated_input_paths <- c(
-    file.path(project_dir, "Resultados_Figuras", "Data", "wy.csv"),
-    file.path(project_dir, "Resultados_Figuras", "Data", "my.csv"),
-    file.path(project_dir, "Resultados_Figuras", "Data", "wo.csv"),
-    file.path(project_dir, "Resultados_Figuras", "Data", "mo.csv")
-)
-
-.input_path <- function(directory, ...) {
-    path <- file.path(directory, ...)
-    if (file.exists(path) || dir.exists(path)) {
-        return(path)
-    }
-    if (path %in% .generated_input_paths) {
-        input_path <- file.path(project_dir, "Input", basename(path))
-        if (file.exists(input_path)) {
-            return(input_path)
-        }
-        stop(
-            paste("Required generated input file does not exist. Checked:", paste(c(path, input_path), collapse = ", ")),
-            call. = FALSE
-        )
-    }
-    stop(paste("Required input path does not exist:", path), call. = FALSE)
-}
 .output_path <- function(directory, ...) {
     path <- file.path(directory, ...)
     dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
     path
 }
 
-# scProportion test output summary plot
+## Load libraries
 
 library(dplyr)
+library(ggplot2)
 library(readr)
 
-.current_dir <- file.path(project_dir, "Resultados_Figuras", "Data")
-# Go to scProportiontest_S4E.py scripts to generate these files
-wy <- read_csv(.input_path(.current_dir, "wy.csv")) %>% mutate(Contrast = "wy")
-my <- read_csv(.input_path(.current_dir, "my.csv")) %>% mutate(Contrast = "my")
-wo <- read_csv(.input_path(.current_dir, "wo.csv")) %>% mutate(Contrast = "wo")
-mo <- read_csv(.input_path(.current_dir, "mo.csv")) %>% mutate(Contrast = "mo")
+## Read the adjusted contrasts
 
-data_to_plot <- bind_rows(wy, my, wo, mo)
+data_dir <- file.path(project_dir, "Resultados_Figuras", "Data")
+contrast_path <- .get_path_arg(
+  "--contrasts-csv",
+  "CART_ATLAS_ED4E_CSV",
+  ""
+)
+if (nzchar(contrast_path)) {
+  candidates <- path.expand(contrast_path)
+} else {
+  candidates <- file.path(c(data_dir, file.path(project_dir, "Input")), "IP_Composition_Linear_Contrasts.csv")
+}
+available <- candidates[file_test("-f", candidates)]
+if (!length(available)) {
+  stop("Required input file does not exist. Checked: ", paste(candidates, collapse = ", "), call. = FALSE)
+}
+contrasts <- read_csv(available[[1]], show_col_types = FALSE)
 
-data_to_plot$log10_p <- log10(data_to_plot$adj_p_value) * -1
-dim(data_to_plot)
-data_to_plot <- data_to_plot[data_to_plot["cell_type"] != "Ribosomal enriched", ]
-dim(data_to_plot)
-data_to_plot <- data_to_plot[data_to_plot["cell_type"] != "Monocyte-like T cells", ]
-dim(data_to_plot)
-data_to_plot <- data_to_plot[data_to_plot["cell_type"] != "CD4 cytotoxic", ]
-dim(data_to_plot)
-data_to_plot <- data_to_plot[data_to_plot["cell_type"] != "Apoptotic T cells", ]
-dim(data_to_plot)
-data_to_plot <- data_to_plot[data_to_plot["cell_type"] != "Proliferative T cells", ]
-dim(data_to_plot)
+## Prepare the contrasts for plotting
 
-# Define the order you want (from bottom to top on the plot)
+# List the cell types from bottom to top.
 desired_order <- c(
   "Regulatory T cells",
   "CD8 memory",
@@ -142,78 +119,64 @@ desired_order <- c(
   "CD4 effector memory",
   "CD8 cytotoxic"
 )
-
-# Apply it to the relevant subset
-data_to_plot$cell_type <- factor(data_to_plot$cell_type, levels = desired_order)
-
-# Plot
-library(ggplot2)
-library(grid)
-
-# Set PATH to save figs
-.current_dir <- file.path(project_dir, "Resultados_Figuras", "Suplementarias")
+contrast_ids <- c(
+  "CR - NR | F | >60" = "wo", "CR - NR | F | 40-60" = "wy",
+  "CR - NR | M | >60" = "mo", "CR - NR | M | 40-60" = "my"
+)
 contrast_colors <- c(mo = "#1f77b4", my = "#7ec8d2", wo = "#e31a1c", wy = "#fbb4b9")
+contrast_labels <- c(
+  wo = "Women (>60 years old)", wy = "Women (40-60 years old)",
+  mo = "Men (>60 years old)", my = "Men (40-60 years old)"
+)
 
-##### Man graph #####
-hombres <- data_to_plot[data_to_plot$Contrast %in% c("mo", "my"), ]
-
-cairo_pdf(.output_path(.current_dir, "S4E_man.pdf"), width = 10, height = 8)
-ggplot(hombres, aes(x = observed_diff, y = cell_type, color = Contrast, size = log10_p)) +
-  geom_point() +
-  scale_color_manual(
-    values = contrast_colors,
-    labels = c("Men (>60 years old)", "Men (40-60 years old)")
-  ) +
-  scale_size(range = c(3, 10)) +
-  geom_vline(xintercept = c(-1, 1), linetype = "dashed") +
-  theme_minimal() +
-  xlab("LogFC") +
-  ylab("") +
-  labs(size = "-log10(adj.p-value)", color = "NR vs CR contrast") +
-  coord_cartesian(ylim = c(0.5, length(unique(hombres$cell_type)) + 0.5), xlim = c(-2.5, 2.5)) +
-  theme(
-    axis.text.x = element_text(size = 20, angle = 0, hjust = .5, vjust = .5),
-    axis.text.y = element_text(size = 20, angle = 0, hjust = 1, vjust = 0),
-    axis.title.x = element_text(size = 20, angle = 0, hjust = .5, vjust = 0),
-    axis.title.y = element_text(size = 20, angle = 90, hjust = .5, vjust = .5),
-    legend.text = element_text(size = 15),
-    legend.title = element_text(size = 16)
-  ) +
-  guides(
-    color = guide_legend(override.aes = list(size = 4)),
-    size = guide_legend(title = "-log10(adj.p-value)")
+data_to_plot <- contrasts %>%
+  filter(family == "ED4e", contrast %in% names(contrast_ids), cell_type %in% desired_order) %>%
+  mutate(
+    cell_type = factor(cell_type, levels = desired_order),
+    Contrast = unname(contrast_ids[contrast]),
+    Sex = factor(if_else(Contrast %in% c("wo", "wy"), "Women", "Men"), levels = c("Women", "Men")),
+    position = as.integer(cell_type) + if_else(Contrast %in% c("wo", "mo"), 0.14, -0.14)
   )
-dev.off()
+stopifnot(
+  nrow(data_to_plot) == length(desired_order) * length(contrast_ids),
+  !anyDuplicated(data_to_plot[c("cell_type", "Contrast")]),
+  all(is.finite(data_to_plot$estimate_pp)),
+  all(data_to_plot$ci95_lower_pp <= data_to_plot$estimate_pp),
+  all(data_to_plot$estimate_pp <= data_to_plot$ci95_upper_pp)
+)
 
-##### Woman graph #####
-mujeres <- data_to_plot[data_to_plot$Contrast %in% c("wo", "wy"), ]
+## Plot the adjusted response contrasts
 
-cairo_pdf(.output_path(.current_dir, "S4E_woman.pdf"), width = 10, height = 8)
-ggplot(mujeres, aes(x = observed_diff, y = cell_type, color = Contrast, size = log10_p)) +
-  geom_point() +
-  scale_color_manual(
-    values = contrast_colors,
-    labels = c("Women (>60 years old)", "Women (40-60 years old)")
-  ) +
-  scale_size(range = c(3, 10)) +
-  geom_vline(xintercept = c(-1, 1), linetype = "dashed") +
+# Plot both sexes on the same x scale.
+x_limit <- ceiling(max(abs(c(data_to_plot$ci95_lower_pp, data_to_plot$ci95_upper_pp))) / 5) * 5
+panel <- ggplot(data_to_plot, aes(x = estimate_pp, y = position, color = Contrast)) +
+  geom_vline(xintercept = 0, linetype = "dashed", linewidth = 0.6) +
+  geom_errorbarh(aes(xmin = ci95_lower_pp, xmax = ci95_upper_pp), height = 0.11, linewidth = 0.8) +
+  geom_point(size = 3) +
+  facet_wrap(~Sex, nrow = 1) +
+  scale_color_manual(values = contrast_colors, breaks = names(contrast_labels), labels = contrast_labels) +
+  scale_y_continuous(breaks = seq_along(desired_order), labels = desired_order, minor_breaks = NULL) +
+  coord_cartesian(xlim = c(-x_limit, x_limit), ylim = c(0.5, length(desired_order) + 0.5)) +
   theme_minimal() +
-  xlab("LogFC") +
+  xlab("Adjusted difference (CR - NR, percentage points)") +
   ylab("") +
-  labs(size = "-log10(adj.p-value)", color = "NR vs CR contrast") +
-  coord_cartesian(ylim = c(0.5, length(unique(mujeres$cell_type)) + 0.5), xlim = c(-2.5, 2.5)) +
+  labs(color = NULL) +
   theme(
-    axis.text.x = element_text(size = 20, angle = 0, hjust = .5, vjust = .5),
-    axis.text.y = element_text(size = 20, angle = 0, hjust = 1, vjust = 0),
-    axis.title.x = element_text(size = 20, angle = 0, hjust = .5, vjust = 0),
-    axis.title.y = element_text(size = 20, angle = 90, hjust = .5, vjust = .5),
-    legend.text = element_text(size = 15),
-    legend.title = element_text(size = 16)
+    axis.text.x = element_text(size = 13),
+    axis.text.y = element_text(size = 14, hjust = 1),
+    axis.title.x = element_text(size = 15),
+    strip.text = element_text(size = 15),
+    legend.position = "bottom",
+    legend.text = element_text(size = 11),
+    panel.spacing = grid::unit(1.2, "lines")
   ) +
-  guides(
-    color = guide_legend(override.aes = list(size = 4)),
-    size = guide_legend(title = "-log10(adj.p-value)")
-  )
-dev.off()
+  guides(color = guide_legend(nrow = 2, byrow = FALSE))
+
+## Save Supplementary Fig. S4E
+
+figures_dir <- file.path(project_dir, "Resultados_Figuras", "Suplementarias")
+cairo_pdf(.output_path(figures_dir, "S4E_Patient_CR_vs_NR.pdf"), width = 10, height = 6)
+print(panel)
+invisible(dev.off())
 
 ##### END OF SCRIPT #####

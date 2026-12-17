@@ -1,10 +1,10 @@
 ###############################################################################
 ###############################################################################
 
-# Program: Supplementary_Table_10_Exact_CI.R
+# Program: Supplementary_Table_12_Exact_CI.R
 # Date: 02/12/2026
 # Version: FINAL
-# Additional info: Run Supplementary_Table_10.py first with the same project directory.
+# Additional info: Run Supplementary_Table_12.py first with the same project directory.
 # This script writes the global and study results and removes the temporary study counts.
 # Machine: Rocinante
 
@@ -88,17 +88,17 @@ if (!nzchar(study_counts_path)) {
     if (is_repository_path(project_dir)) {
         project_key <- digest::digest(enc2utf8(project_dir), algo = "sha256", serialize = FALSE)
         study_counts_path <- file.path(
-            dirname(repository_dir), paste0(".Supplementary_Table_10_Study_Counts-", project_key, ".csv")
+            dirname(repository_dir), paste0(".Supplementary_Table_12_Study_Counts-", project_key, ".csv")
         )
     } else {
-        study_counts_path <- file.path(project_dir, ".Supplementary_Table_10_Study_Counts.csv")
+        study_counts_path <- file.path(project_dir, ".Supplementary_Table_12_Study_Counts.csv")
     }
 }
 study_counts_path <- path.expand(study_counts_path)
 if (!file_test("-f", study_counts_path)) {
     stop(
         paste("Required study counts file does not exist:", study_counts_path,
-              "- run Supplementary_Table_10.py first with the same project directory"),
+              "- run Supplementary_Table_12.py first with the same project directory"),
         call. = FALSE
     )
 }
@@ -163,10 +163,10 @@ calculate_fisher <- function(counts) {
 
 ##### Read and validate the exported Fisher table #####
 data_dir <- file.path(project_dir, "Resultados_Figuras", "Data")
-input_path <- file.path(data_dir, "Supplementary_Table_10_Fisher_2x2.csv")
+input_path <- file.path(data_dir, "Supplementary_Table_12_Fisher_2x2.csv")
 if (!file.exists(input_path)) {
     stop(
-        paste("Required input file does not exist:", input_path, "- run Supplementary_Table_10.py first"),
+        paste("Required input file does not exist:", input_path, "- run Supplementary_Table_12.py first"),
         call. = FALSE
     )
 }
@@ -219,10 +219,10 @@ study_output <- cbind(
 )
 
 ##### Write the exact confidence intervals and methods #####
-write.csv(output, file.path(data_dir, "Supplementary_Table_10_Exact_CI.csv"), row.names = FALSE)
+write.csv(output, file.path(data_dir, "Supplementary_Table_12_Exact_CI.csv"), row.names = FALSE)
 write.csv(
     study_output,
-    file.path(data_dir, "Supplementary_Table_10_Study_Stratified.csv"),
+    file.path(data_dir, "Supplementary_Table_12_Study_Stratified.csv"),
     row.names = FALSE
 )
 if (unlink(study_counts_path, expand = FALSE) != 0L || file.exists(study_counts_path)) {

@@ -1,11 +1,11 @@
 ###############################################################################
 ###############################################################################
 
-# Program: Supplementary_Table_15.R
+# Program: Supplementary_Table_10.R
 # Author: Sergio Cámara Peña
 # Date: 04/12/2024
 # Version: FINAL
-# Additional info: Run Dreamlet_V5_BCMA_vs_CD19_IP_All.R and Dreamlet_V5_BCMA_vs_CD19_MID.R first to generate Final_result_Fig_5C_IP.csv and Final_result_Fig_5C_MID.csv, respectively.
+# Additional info: Run Dreamlet_CD8_short_anytime_CR.R first to generate Dreamlet_CD8_Fig3h_joint.rds.
 # Machine: Rocinante
 
 ###############################################################################
@@ -60,7 +60,6 @@
 if (!interactive() && any(.path_args %in% c("-h", "--help"))) {
     cat("Path options:\n")
     cat("  --project-dir DIR   Project root (env: CART_ATLAS_PROJECT_DIR; default: Article directory)\n")
-    cat("  --python-path FILE  Python executable for reticulate (env: CART_ATLAS_PYTHON; default: python3 on PATH)\n")
     quit(status = 0)
 }
 project_dir <- normalizePath(
@@ -76,20 +75,9 @@ if (!dir.exists(project_dir)) {
         call. = FALSE
     )
 }
-python_path <- .get_path_arg("--python-path", "CART_ATLAS_PYTHON", Sys.which("python3"))
-if (!nzchar(python_path) || !file.exists(python_path)) {
-    stop(
-        paste(
-            "Python executable does not exist:", python_path,
-            "- set --python-path or CART_ATLAS_PYTHON"
-        ),
-        call. = FALSE
-    )
-}
 
 .generated_input_paths <- c(
-    file.path(project_dir, "Resultados_V5", "BCMA_vs_CD19_IP_All", "Final_result_Fig_5C_IP.csv"),
-    file.path(project_dir, "Resultados_V5", "BCMA_vs_CD19_MID", "Final_result_Fig_5C_MID.csv")
+    file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR", "Dreamlet_CD8_Fig3h_joint.rds")
 )
 
 .input_path <- function(directory, ...) {
@@ -116,69 +104,59 @@ if (!nzchar(python_path) || !file.exists(python_path)) {
 }
 
 ##### Import libraries #####
-library(tidyverse)
-library(cowplot)
-library(patchwork)
+library(dplyr)
 library(dreamlet)
-library(SingleCellExperiment)
 library(zenith)
-library(zellkonverter)
-library(kableExtra)
-library(scattermore)
-library(EnrichmentBrowser)
-library(GSEABase)
-library(Cairo)
-library(SMFilter)
-
-library(reticulate)
-use_python(python_path)
-anndata <- reticulate::import("anndata")
-
-.current_dir <- file.path(.article_dir, "3_Plotting", "Functions")
-source(.input_path(.current_dir, "add_NTotalGenes.R"))
 
 set.seed(2504)
 
 ##### Read files #####
-.current_dir <- file.path(project_dir, "Resultados_V5", "BCMA_vs_CD19_IP_All")
-Final_result_IP <- read.csv(.input_path(.current_dir, "Final_result_Fig_5C_IP.csv")) # This object is generated in Dreamlet_V5_BCMA_vs_CD19_IP_All.R script
-Final_result_IP
+.current_dir <- file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR")
+joint <- readRDS(.input_path(.current_dir, "Dreamlet_CD8_Fig3h_joint.rds"))
+stopifnot(length(joint$gene_collections) == 5L,
+    joint$interaction_contrast %in% coefNames(joint$fit))
 
-.current_dir <- file.path(project_dir, "Resultados_V5", "BCMA_vs_CD19_MID")
-Final_result_MID <- read.csv(.input_path(.current_dir, "Final_result_Fig_5C_MID.csv")) # This object is generated in Dreamlet_V5_BCMA_vs_CD19_MID.R script
-Final_result_MID
+# Use the gene-level time-by-response interaction from the same joint fit.
+all_routes <- dplyr::bind_rows(lapply(names(joint$gene_collections), function(collection) {
+    result <- zenith_gsa(joint$fit, joint$gene_collections[[collection]],
+        coefs = joint$interaction_contrast, n_genes_min = 20)
+    dplyr::mutate(result, library = collection)
+}))
+all_routes <- all_routes %>%
+    dplyr::rename(FDR_collection = FDR, p_two_sided = PValue) %>%
+    dplyr::mutate(FDR_global = p.adjust(p_two_sided, method = "BH"),
+        n_routes_global = sum(is.finite(p_two_sided)))
 
-# Add ID column
-Final_result_IP  <- Final_result_IP  %>% mutate(assay = "IP")
-Final_result_MID <- Final_result_MID %>% mutate(assay = "MID")
+# Select the panel only after adjusting across all five collections.
+selected_routes <- data.frame(
+    program = c("OXPHOS", "Wnt", "TGF-beta receptor regulation"),
+    library = c("Custom", "WikiPathway_2023_Human", "GO_Biological_Process_2023"),
+    Geneset = c("Oxidative Phosphorylation", "ER224_Wnt_Signaling_Pathway_WP363",
+        "ER4809_Regulation_Of_Transforming_Growth_Factor_Beta_Receptor_Signaling_Pathway_(GO0017015)")
+)
+results <- selected_routes %>%
+    dplyr::left_join(all_routes, by = c("library", "Geneset"))
 
-# Merge all in one df
-Final_result_all <- bind_rows(Final_result_IP, Final_result_MID)
+estimate_columns <- c("delta", "se", "FDR_global")
+if (!all(c("coef", estimate_columns) %in% names(results)) ||
+    nrow(results) != nrow(selected_routes) || anyDuplicated(results$program) ||
+    anyNA(results$coef) || !all(results$coef == joint$interaction_contrast) ||
+    !all(vapply(results[estimate_columns], function(x) is.numeric(x) && all(is.finite(x)), logical(1)))) {
+    stop("Expected one complete interaction result per Fig. 3h pathway. Check the joint fit and gene collections.",
+        call. = FALSE)
+}
 
-# Compare between IP and MID
-comparison <- Final_result_all %>%
-  group_by(Geneset) %>%
-  summarise(
-    delta_IP = delta[assay == "IP"],
-    se_IP    = se[assay == "IP"],
-    delta_MID = delta[assay == "MID"],
-    se_MID    = se[assay == "MID"],
-    .groups = "drop"
-  ) %>%
-  mutate(
-    Z = (delta_IP - delta_MID) / sqrt(se_IP^2 + se_MID^2),
-    pval = 2 * pnorm(-abs(Z)), # Two-sided test
-    sig = case_when(
-      pval <= 0.001  ~ "***",
-      pval <= 0.01   ~ "**",
-      pval <= 0.05   ~ "*",
-      TRUE           ~ "ns"
-    )
-  )
-
-comparison
-.current_dir <- file.path(project_dir, "Resultados_V5", "Supplementary_Table_15")
-write.csv(comparison, .output_path(.current_dir, "Supplementary_Table_15.csv"))
+results <- results %>%
+    dplyr::mutate(
+        sig = dplyr::case_when(
+            is.na(FDR_global) ~ NA_character_,
+            FDR_global <= 0.001 ~ "***",
+            FDR_global <= 0.01 ~ "**",
+            FDR_global <= 0.05 ~ "*",
+            TRUE ~ "ns"
+        ))
+print(results)
+write.csv(results, .output_path(.current_dir, "Supplementary_Table_10.csv"), row.names = FALSE)
 
 ################################
 ######## END OF SCRIPT #########

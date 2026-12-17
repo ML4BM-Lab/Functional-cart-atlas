@@ -144,7 +144,6 @@ library(GSEABase)
 library(Cairo)
 library(SMFilter)
 library(scater)
-library(coin)
 
 library(reticulate)
 use_python(python_path)
@@ -155,110 +154,48 @@ source(.input_path(.current_dir, "add_NTotalGenes.R"))
 
 set.seed(2504)
 
-##### Read files #####
+##### Read and filter counts from the backed atlas #####
 path <- file.path(project_dir, "Input")
 file <- .input_path(path, "Python_scVI_adata_big_V4_state4.h5ad")
-adata <- anndata$read_h5ad(file)
+atlas <- reticulate::import("anndata", convert = FALSE)$read_h5ad(file, backed = "r")
+obs <- reticulate::py_to_r(atlas$obs)
+keep <- with(obs, Antigen %in% "Blood" & !is.na(STATUS) & STATUS != "HEALTHY" &
+  Time_Point_Ranges %in% "Infusion_Product" & !is.na(Stimulated) & Stimulated != "YES" &
+  !is.na(Anytime_CR) & Max_Response %in% c("CR", "NR"))
+rows <- reticulate::import("numpy", convert = FALSE)$array(keep)
+all_genes <- reticulate::import_builtins(convert = FALSE)$slice(NULL)
+view <- reticulate::py_get_item(atlas, reticulate::tuple(rows, all_genes))
+adata <- anndata$AnnData(X = view$X, obs = view$obs, var = view$var)
+atlas$file$close()
+filtered_sce <- AnnData2SCE(adata, "counts", uns = FALSE, obsm = FALSE, obsp = FALSE)
+rm(adata, atlas, obs, view)
 
-sce <- AnnData2SCE(adata, "counts", uns = FALSE, obsm = FALSE, obsp = FALSE)
-sce
-assay(sce, "counts") %>% max()
-
-print((sce %>% dim())[2])
-
-##### Filter object #####
-filtered_sce <- sce[, colData(sce)$Antigen == "Blood"]
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, colData(filtered_sce)$STATUS != "HEALTHY"]
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, colData(filtered_sce)$Time_Point_Ranges == "Infusion_Product"]
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, !((colData(filtered_sce)$Time_Point_Ranges == "Infusion_Product") & (colData(filtered_sce)$Stimulated == "YES"))]
-print((filtered_sce %>% dim())[2])
-
-colData(filtered_sce)$Age_Range <- factor(colData(filtered_sce)$Age_Range, levels = c("<20", "20-40", "40-60", ">60"), ordered=TRUE)
-
-## Remove NAs to avoid any further problems
-table(filtered_sce$Anytime_CR, useNA = "ifany")
-filtered_sce <- filtered_sce[, !is.na(filtered_sce$Anytime_CR)]
-table(filtered_sce$Anytime_CR, useNA = "ifany")
-
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
-
+# Keep one pseudobulk per infusion product and the patient for the random intercept.
 pb <- aggregateToPseudoBulk(filtered_sce,
-    assay = "counts",     
-    cluster_id = "Max_Response",  
-    sample_id = "Product_norm",
-    BPPARAM = SnowParam(6, progressbar=TRUE))
+  assay = "counts",
+  cluster_id = "Max_Response",
+  sample_id = "Product_norm",
+  BPPARAM = SerialParam()
+)
 
-# Evaluate the specificity of each gene for each cluster
-df_cts <- cellTypeSpecificity(pb)
+aggr_means <- metadata(pb)$aggr_means
+ip_index <- match(aggr_means$Product_norm, colnames(pb))
+stopifnot(!anyNA(ip_index), !anyNA(pb$Norm_Patient_Name),
+          all(rowSums(cellCounts(pb) > 0) == 1L))
+# dreamlet checks the formula variables in aggr_means before using colData
+# in the non-collapsed comparison, which preserves the patient identifiers.
+aggr_means$Norm_Patient_Name <- factor(pb$Norm_Patient_Name[ip_index])
+metadata(pb)$aggr_means <- aggr_means
 
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
-##### Comparisons #####
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
+fit_1 <- dreamletCompareClusters(pb, c("CR", "NR"), method = "none",
+  formula = ~ (1 | Norm_Patient_Name), collapse = FALSE, BPPARAM = SerialParam()
+)
 
-##### compare first two #####
-ct.pairs_1 <- c("CR", "rest")
-
-# run comparison
-fit_1 <- dreamletCompareClusters(pb, ct.pairs_1, method = "none")
-
-# Extract top 10 differentially expressed genes
-# The coefficient 'compare' is the value logFC between test and baseline:
-# compare = cellClustertest - cellClusterbaseline
-res_1 <- topTable(fit_1, coef = "compare", number = 10)
-
-head(res_1)
+res.compare <- as.dreamletResult(list("[CR]_vs_[NR]" = fit_1))
 
 .current_dir <- file.path(project_dir, "Resultados", "IP_comparison")
-cairo_pdf(.output_path(.current_dir, "IP_Comparison_Heatmap_CR_rest.pdf"), width=10, height = 10)
-dreamlet::plotHeatmap(df_cts, genes = rownames(res_1))#, assays=colnames(df_cts)[2:3])
-dev.off()
-
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
-
-##### compare last two #####
-ct.pairs_2 <- c("NR", "rest")
-
-# run comparison
-fit_2 <- dreamletCompareClusters(pb, ct.pairs_2, method = "none")
-
-# Extract top 10 differentially expressed genes
-# The coefficient 'compare' is the value logFC between test and baseline:
-# compare = cellClustertest - cellClusterbaseline
-res_2 <- topTable(fit_2, coef = "compare", number = 10)
-
-head(res_2)
-
-.current_dir <- file.path(project_dir, "Resultados", "IP_comparison")
-cairo_pdf(.output_path(.current_dir, "IP_Comparison_Heatmap_NR_rest.pdf"), width=10, height = 10)
-dreamlet::plotHeatmap(df_cts, genes = rownames(res_2))#, assays=colnames(df_cts)[2:3])
-dev.off()
-
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
-
-fitList <- list()
-
-id <- paste0("[", ct.pairs_1[1], "]_vs_[", ct.pairs_1[2], "]")
-fitList[[id]] <- fit_1
-
-id <- paste0("[", ct.pairs_2[1], "]_vs_[", ct.pairs_2[2], "]")
-fitList[[id]] <- fit_2
-
-res.compare <- as.dreamletResult(fitList) # https://diseaseneurogenomics.github.io/dreamlet/reference/as.dreamletResult.html?q=dreamletCompareClusters#details
-res.compare
-
-cairo_pdf(.output_path(.current_dir, "IP_Comparison_Volcano.pdf"), width=10, height = 10)
-plotVolcano(res.compare, coef = "compare", ncol = 4)
+cairo_pdf(.output_path(.current_dir, "IP_Comparison_Volcano.pdf"), width = 10, height = 10)
+print(plotVolcano(res.compare, coef = "compare", ncol = 4))
 dev.off()
 
 ############################################################################################################################################################################################################
@@ -267,23 +204,28 @@ dev.off()
 ############################################################################################################################################################################################################
 ############################################################################################################################################################################################################
 
+# Use a local collection snapshot when available for offline reproduction.
+get_enrichr_collection <- function(collection) {
+  snapshot <- file.path(project_dir, "Input", "Enrichr", paste0(collection, ".rds"))
+  if (file.exists(snapshot)) {
+    return(readRDS(snapshot))
+  }
+  getGenesets(org = "hsa", db = "enrichr", lib = collection,
+              gene.id.type = "SYMBOL", return.type = "GeneSetCollection")
+}
+
+# Apply BH correction to the full tested collection before selecting the panel.
+test_collection <- function(gene_sets) {
+  result <- zenith_gsa(res.compare, gene_sets, coefs = "compare", n_genes_min = 20,
+                       use.ranks = FALSE, inter.gene.cor = 0.01, progressbar = FALSE)
+  result$FDR <- p.adjust(result$PValue, method = "BH")
+  result$assay <- factor(result$assay, names(res.compare))
+  add_NTotalGenes(result, gene_sets)
+}
+
 # GO_Biological_Process_2023
-go.gs <- getGenesets(
-  org = "hsa",
-  db = "enrichr",
-  lib = "GO_Biological_Process_2023",
-  gene.id.type = "SYMBOL",
-  return.type = "GeneSetCollection"
-)
-
-res.zenith <- zenith_gsa(res.compare, go.gs,
-  coef = "compare",
-  n_genes_min = 20
-)
-
-res.zenith$assay <- factor(res.zenith$assay, names(res.compare))
-
-res.zenith <- add_NTotalGenes(res.zenith, go.gs)
+go.gs <- get_enrichr_collection("GO_Biological_Process_2023")
+res.zenith <- test_collection(go.gs)
 
 # View the updated res.zenith
 head(res.zenith)
@@ -325,22 +267,8 @@ GO_Biological_Process_2023 <- res.zenith
 ###################################################################################################################################################################################################
 
 # KEGG_2021_Human
-go.gs <- getGenesets(
-  org = "hsa",
-  db = "enrichr",
-  lib = "KEGG_2021_Human",
-  gene.id.type = "SYMBOL",
-  return.type = "GeneSetCollection"
-)
-
-res.zenith <- zenith_gsa(res.compare, go.gs,
-  coef = "compare",
-  n_genes_min = 20
-)
-
-res.zenith$assay <- factor(res.zenith$assay, names(res.compare))
-
-res.zenith <- add_NTotalGenes(res.zenith, go.gs)
+go.gs <- get_enrichr_collection("KEGG_2021_Human")
+res.zenith <- test_collection(go.gs)
 
 # View the updated res.zenith
 head(res.zenith)
@@ -382,22 +310,8 @@ KEGG_2021_Human <- res.zenith
 ###################################################################################################################################################################################################
 
 # Reactome_2022
-go.gs <- getGenesets(
-  org = "hsa",
-  db = "enrichr",
-  lib = "Reactome_2022",
-  gene.id.type = "SYMBOL",
-  return.type = "GeneSetCollection"
-)
-
-res.zenith <- zenith_gsa(res.compare, go.gs,
-  coef = "compare",
-  n_genes_min = 20
-)
-
-res.zenith$assay <- factor(res.zenith$assay, names(res.compare))
-
-res.zenith <- add_NTotalGenes(res.zenith, go.gs)
+go.gs <- get_enrichr_collection("Reactome_2022")
+res.zenith <- test_collection(go.gs)
 
 # View the updated res.zenith
 head(res.zenith)
@@ -439,22 +353,8 @@ Reactome_2022 <- res.zenith
 ###################################################################################################################################################################################################
 
 # WikiPathway_2023_Human
-go.gs <- getGenesets(
-  org = "hsa",
-  db = "enrichr",
-  lib = "WikiPathway_2023_Human",
-  gene.id.type = "SYMBOL",
-  return.type = "GeneSetCollection"
-)
-
-res.zenith <- zenith_gsa(res.compare, go.gs,
-  coef = "compare",
-  n_genes_min = 20
-)
-
-res.zenith$assay <- factor(res.zenith$assay, names(res.compare))
-
-res.zenith <- add_NTotalGenes(res.zenith, go.gs)
+go.gs <- get_enrichr_collection("WikiPathway_2023_Human")
+res.zenith <- test_collection(go.gs)
 
 # View the updated res.zenith
 head(res.zenith)
@@ -594,13 +494,7 @@ gs14 <- GeneSet(setName="TricarboxylicAcidCycle", geneIds=Firma_TricarboxylicAci
 
 gsc <- GeneSetCollection(gs1, gs2, gs3, gs4, gs5, gs6, gs7, gs8, gs9, gs10, gs11, gs12, gs13, gs14)
 
-res.zenith = zenith_gsa( res.compare, gsc, 
-              coef = 'compare', 
-              n_genes_min=20)
-
-res.zenith$assay = factor(res.zenith$assay, names(res.compare))
-
-res.zenith <- add_NTotalGenes(res.zenith, gsc)
+res.zenith <- test_collection(gsc)
 
 # View the updated res.zenith
 head(res.zenith)
@@ -715,7 +609,6 @@ p6
 dev.off()
 
 data_plot <- p6$data
-data_plot <- add_NTotalGenes(data_plot, gsc)
 data_plot$GeneRatio <- data_plot$NGenes/data_plot$NTotalGenes
 data_plot$logFDR <- -log10(data_plot$FDR)
 
@@ -736,73 +629,6 @@ ggplot(data_plot, aes(x = assay, y = Geneset, size=logFDR, color = delta)) +
     axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
     plot.title = element_text(hjust = 0.5),
   )
-dev.off()
-
-## Do these cells express more IL-10?
-max(assay(filtered_sce, "counts")["IL10", ], na.rm = TRUE)
-median(assay(filtered_sce, "counts")["IL10", ], na.rm = TRUE)
-
-sum(assay(filtered_sce, "counts")["IL10", ] > 0, na.rm = TRUE)
-dim(filtered_sce)[2]
-sum(assay(filtered_sce, "counts")["IL10", ] > 0, na.rm = TRUE)/dim(filtered_sce)[2]
-
-# Create the contingency table
-contingency_table <- table(
-  assay(filtered_sce, "counts")["IL10", ] > 0,
-  filtered_sce$Max_Response
-)
-print(contingency_table)
-
-contingency_table <- contingency_table[, c("CR", "NR")]
-print(contingency_table)
-
-## Perform Fisher's Exact Test - The best one
-fisher.test(contingency_table)
-
-## Perform Chi-squared test
-chisq.test(contingency_table[, c("CR", "NR")])
-
-## Permutation test
-# Subset data to exclude "PR" responses from Max_Response
-filtered_data <- data.frame(
-  IL10_expr = assay(filtered_sce, "counts")["IL10", ] > 0,
-  Max_Response = filtered_sce$Max_Response
-)
-
-# Keep only "CR" and "NR" groups
-filtered_data <- filtered_data[filtered_data$Max_Response %in% c("CR", "NR"), ]
-
-# Perform the permutation test
-perm_test <- independence_test(IL10_expr ~ Max_Response, data = filtered_data, distribution = approximate(nresample = 1000))
-
-# View the result
-perm_test # Significant
-
-# Pie chart - CR vs NR
-filtered_data_2 <- filtered_data[filtered_data$IL10_expr == "TRUE", ]
-tabla <- table(filtered_data_2$Max_Response)
-tabla_filtrada <- tabla[tabla > 0]
-pie(tabla_filtrada, main = "", col = c("forestgreen", "tomato"))
-dev.off()
-
-# Pie chart - Il-10+ vs negative
-filtered_data <- data.frame(
-  IL10_expr = assay(filtered_sce, "counts")["IL10", ] > 0,
-  Max_Response = filtered_sce$Max_Response
-)
-
-tabla_2 <- table(filtered_data$IL10_expr)
-names(tabla_2) <- c("IL-10-", "IL-10+")
-
-# Colors for the categories
-colores <- c("tomato", "forestgreen")
-
-# Create the plot without labels (labels = NA)
-pie(tabla_2, labels = NA, col = colores, main = "")
-
-# Add the legend outside the plot
-legend("topright", legend = names(tabla_2), fill = colores, cex = 2.8, bty = "n")
-
 dev.off()
 
 ################################

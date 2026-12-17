@@ -1,12 +1,12 @@
 ###############################################################################
 ###############################################################################
 
-# Program: Supplementary_S7F.R
+# Program: Supplementary_S7_AF.R
 # Author: Sergio Cámara Peña
-# Date: 26/08/2025
+# Date: 25/08/2025
 # Version: FINAL
-# Additional info: Run Dreamlet_IACs_clusters.R first to generate dreamlet_DEG_IACs_Post_vs_Infusion.RDS.
-# Machine: Margaret
+# Additional info: Run Dreamlet_CD8_short_anytime_CR.R and Dreamlet_IACs_vs_Rest.R first to generate Final_result_S7A_Joint.RDS and Final_result_S7F.RDS, respectively.
+# Machine: Rocinante
 
 ###############################################################################
 ###############################################################################
@@ -60,6 +60,7 @@
 if (!interactive() && any(.path_args %in% c("-h", "--help"))) {
     cat("Path options:\n")
     cat("  --project-dir DIR   Project root (env: CART_ATLAS_PROJECT_DIR; default: Article directory)\n")
+    cat("  --python-path FILE  Python executable for reticulate (env: CART_ATLAS_PYTHON; default: python3 on PATH)\n")
     quit(status = 0)
 }
 project_dir <- normalizePath(
@@ -75,27 +76,23 @@ if (!dir.exists(project_dir)) {
         call. = FALSE
     )
 }
-
-.generated_input_paths <- c(
-    file.path(project_dir, "Para_Cluster_Profiler", "dreamlet_DEG_IACs_Post_vs_Infusion.RDS")
-)
+python_path <- .get_path_arg("--python-path", "CART_ATLAS_PYTHON", Sys.which("python3"))
+if (!nzchar(python_path) || !file.exists(python_path)) {
+    stop(
+        paste(
+            "Python executable does not exist:", python_path,
+            "- set --python-path or CART_ATLAS_PYTHON"
+        ),
+        call. = FALSE
+    )
+}
 
 .input_path <- function(directory, ...) {
     path <- file.path(directory, ...)
-    if (file.exists(path) || dir.exists(path)) {
-        return(path)
+    if (!file.exists(path) && !dir.exists(path)) {
+        stop(paste("Required input path does not exist:", path), call. = FALSE)
     }
-    if (path %in% .generated_input_paths) {
-        input_path <- file.path(project_dir, "Input", basename(path))
-        if (file.exists(input_path)) {
-            return(input_path)
-        }
-        stop(
-            paste("Required generated input file does not exist. Checked:", paste(c(path, input_path), collapse = ", ")),
-            call. = FALSE
-        )
-    }
-    stop(paste("Required input path does not exist:", path), call. = FALSE)
+    path
 }
 .output_path <- function(directory, ...) {
     path <- file.path(directory, ...)
@@ -103,65 +100,71 @@ if (!dir.exists(project_dir)) {
     path
 }
 
-##### Load needed libraries #####
+##### Import libraries #####
 library(tidyverse)
-library(clusterProfiler)
-library(org.Hs.eg.db)
-library(ggplot2)
-library(enrichplot)
+library(cowplot)
+library(patchwork)
+library(SingleCellExperiment)
+library(zellkonverter)
+library(kableExtra)
+library(scattermore)
+library(EnrichmentBrowser)
+library(GSEABase)
+library(Cairo)
+library(zenith)
+library(SMFilter)
+
+library(reticulate)
+use_python(python_path)
+anndata <- reticulate::import("anndata")
+
+.current_dir <- file.path(.article_dir, "3_Plotting", "Functions")
+source(.input_path(.current_dir, "add_NTotalGenes.R"))
 
 ###############################################################################
 ###############################################################################
 
-##### Set seed #####
+## Set random seed
 set.seed(2504)
 
 ###############################################################################
 ###############################################################################
 
-##### Load data #####
-.current_dir <- file.path(project_dir, "Para_Cluster_Profiler")
-res_all <- readRDS(.input_path(.current_dir, "dreamlet_DEG_IACs_Post_vs_Infusion.RDS")) # This object comes from "Dreamlet_IACs_clusters.R" script
-res_all %>% head()
+## Read files
+.current_dir <- file.path(project_dir, "Input")
+Final_result_S7A <- readRDS(.input_path(.current_dir, "Final_result_S7A_Joint.RDS")) # This object comes from "Dreamlet_CD8_short_anytime_CR.R" script
+Final_result_S7F <- readRDS(.input_path(.current_dir, "Final_result_S7F.RDS")) # This object comes from "Dreamlet_IACs_vs_Rest.R" script
 
-.current_dir <- file.path(project_dir, "Resultados", "Joined_datasets", "Raw_Atlas")
 ###############################################################################
 ###############################################################################
 
-##### Set PATH to save figs
-.current_dir <- file.path(project_dir, "Resultados_Figuras", "Suplementarias")
+## Set PATH to save figs
+.current_dir <- file.path(project_dir, "Figuras", "Suplementarias")
 ###############################################################################
 ###############################################################################
 
-### S7F - GSEA GO dotplot of IACs IP vs Post
-## Create a vector named with logFC and gene symbols
-geneList <- res_all$logFC
-names(geneList) <- rownames(res_all)
-geneList <- sort(geneList, decreasing = TRUE)
-sig_genes <- rownames(res_all[res_all$adj.P.Val < 0.05, ])
+## S7A - Complete short time point comparison heatmap
+head(Final_result_S7A)
 
-gene.df <- bitr(sig_genes, fromType = "SYMBOL",
-        toType = c("ENTREZID"),
-        OrgDb = org.Hs.eg.db)
+pS7A <- plotZenithResults(Final_result_S7A, Inf, Inf, sortByGeneset = FALSE)
 
-## Filter and re-do geneList with ENTREZID
-geneList_entrez <- geneList[gene.df$SYMBOL]
-names(geneList_entrez) <- gene.df$ENTREZID
-geneList_entrez <- sort(geneList_entrez, decreasing = TRUE)
+# Plot results, but with no limit based on the highest/lowest t-statistic
+cairo_pdf(.output_path(.current_dir, "S7A_CD8_short_Anytime_CR_Final_Summarized_Result_Long.pdf"), width=10, height = 10)
+pS7A
+dev.off()
 
-gsea_res <- gseGO(geneList     = geneList_entrez,
-                  OrgDb        = org.Hs.eg.db,
-                  ont          = "BP",
-                  keyType      = "ENTREZID",
-                  minGSSize    = 10,
-                  maxGSSize    = 500,
-                  pvalueCutoff = 0.05,
-                  verbose      = FALSE)
+###############################################################################
+###############################################################################
 
-p = dotplot(gsea_res, showCategory = 20) + 
-  ggtitle("GSEA - GO Biological Process")
+## S7F - IACs vs Rest summarized comparison heatmap
+head(Final_result_S7F)
 
-ggsave(.output_path(.current_dir, "S7F_GSEA_GO_dotplot_IACs_Pre_vs_Post_20.pdf"), plot = p, width = 10, height = 10)
+pS7F <- plotZenithResults(Final_result_S7F, Inf, Inf, sortByGeneset = FALSE)
+
+# Plot results, but with no limit based on the highest/lowest t-statistic
+cairo_pdf(.output_path(.current_dir, "S7F_IACs_vs_Rest_Summarized_Result.pdf"), width=10, height = 10)
+pS7F
+dev.off()
 
 ################################
 ######## END OF SCRIPT #########

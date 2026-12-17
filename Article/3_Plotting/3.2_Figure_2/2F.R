@@ -150,77 +150,47 @@ library(reticulate)
 use_python(python_path)
 anndata <- reticulate::import("anndata")
 
-.current_dir <- file.path(.article_dir, "3_Plotting", "Functions")
-source(.input_path(.current_dir, "add_NTotalGenes.R"))
-
 set.seed(2504)
 
-##### Read files #####
+##### Read and filter counts from the backed atlas #####
 path <- file.path(project_dir, "Input")
 file <- .input_path(path, "Python_scVI_adata_big_V4_state4.h5ad")
-adata <- anndata$read_h5ad(file)
+atlas <- reticulate::import("anndata", convert = FALSE)$read_h5ad(file, backed = "r")
+obs <- reticulate::py_to_r(atlas$obs)
+keep <- with(obs, Antigen %in% "Blood" & manual_celltype_annotation_high %in% "CD8 cytotoxic" &
+  Time_Point_Ranges %in% "Infusion_Product" & Stimulated %in% "NO" &
+  STATUS %in% "DISEASE" & !is.na(Anytime_CR) & Max_Response %in% c("CR", "NR"))
+rows <- reticulate::import("numpy", convert = FALSE)$array(keep)
+all_genes <- reticulate::import_builtins(convert = FALSE)$slice(NULL)
+view <- reticulate::py_get_item(atlas, reticulate::tuple(rows, all_genes))
+adata <- anndata$AnnData(X = view$X, obs = view$obs, var = view$var)
+atlas$file$close()
+filtered_sce <- AnnData2SCE(adata, "counts", uns = FALSE, obsm = FALSE, obsp = FALSE)
+rm(adata, atlas, obs, view)
 
-sce <- AnnData2SCE(adata, "counts", uns = FALSE, obsm = FALSE, obsp = FALSE)
-sce
-assay(sce, "counts") %>% max()
-
-print((sce %>% dim())[2])
-
-##### Filter object #####
-filtered_sce <- sce[, colData(sce)$Antigen == "Blood"]
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, colData(filtered_sce)$manual_celltype_annotation_high == "CD8 cytotoxic"]
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, ((colData(filtered_sce)$Time_Point_Ranges == "Infusion_Product") & (colData(filtered_sce)$Stimulated == "NO"))]
-print((filtered_sce %>% dim())[2])
-
-colData(filtered_sce)$Age_Range <- factor(colData(filtered_sce)$Age_Range, levels = c("<20", "20-40", "40-60", ">60"), ordered=TRUE)
-
-## Remove NAs to avoid any further problems
-table(filtered_sce$Anytime_CR, useNA = "ifany")
-filtered_sce <- filtered_sce[, !is.na(filtered_sce$Anytime_CR)]
-table(filtered_sce$Anytime_CR, useNA = "ifany")
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, colData(filtered_sce)$STATUS == "DISEASE"]
-print((filtered_sce %>% dim())[2])
-
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
-
+# Keep one pseudobulk per infusion product and the patient for the random intercept.
 pb <- aggregateToPseudoBulk(filtered_sce,
-    assay = "counts",     
-    cluster_id = "Anytime_CR",  
-    sample_id = "Product_norm",
-    BPPARAM = SnowParam(6, progressbar=TRUE))
+  assay = "counts",
+  cluster_id = "Max_Response",
+  sample_id = "Product_norm",
+  BPPARAM = SerialParam()
+)
 
-# Evaluate the specificity of each gene for each cluster
-df_cts <- cellTypeSpecificity(pb)
+aggr_means <- metadata(pb)$aggr_means
+ip_index <- match(aggr_means$Product_norm, colnames(pb))
+stopifnot(!anyNA(ip_index), !anyNA(pb$Norm_Patient_Name),
+          all(rowSums(cellCounts(pb) > 0) == 1L))
+# dreamlet checks the formula variables in aggr_means before using colData
+# in the non-collapsed comparison, which preserves the patient identifiers.
+aggr_means$Norm_Patient_Name <- factor(pb$Norm_Patient_Name[ip_index])
+metadata(pb)$aggr_means <- aggr_means
 
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
-##### Comparisons #####
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
+fit_1 <- dreamletCompareClusters(pb, c("CR", "NR"), method = "none",
+  formula = ~ (1 | Norm_Patient_Name), collapse = FALSE, BPPARAM = MulticoreParam(workers = 6L, RNGseed = 2504)
+)
 
-##### compare first two #####
-ct.pairs_1 <- c("Yes", "No")
-
-# run comparison
-fit_1 <- dreamletCompareClusters(pb, ct.pairs_1, method = "none")
-
-# Extract top 10 differentially expressed genes
-# The coefficient 'compare' is the value logFC between test and baseline:
-# compare = cellClustertest - cellClusterbaseline
-res_1 <- topTable(fit_1, coef = "compare", number = 10)
+# Positive logFC indicates higher expression in CR.
 res <- topTable(fit_1, coef = "compare", number = Inf)
-
-head(res_1)
-
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
 
 # Filter to keep only IL10 pathway genes
 genes_IL10 <- c(
@@ -247,7 +217,7 @@ res <- res %>%
 res <- res %>%
   mutate(logP = -log10(P.Value))
 
-# Select the most highly expressed IL10-related genes to label
+# Label the ten IL10 pathway genes with the smallest P values
 res_to_label <- res %>%
   filter(IL10_gene == "IL10-related") %>%
   arrange(P.Value) %>%

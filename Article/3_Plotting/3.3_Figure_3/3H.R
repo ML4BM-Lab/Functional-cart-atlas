@@ -5,7 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 04/12/2024
 # Version: FINAL
-# Additional info: Run Supplementary_Table_09.R first to generate the interaction estimates.
+# Additional info: Run Supplementary_Table_10.R first to generate the interaction estimates.
 # Machine: Rocinante
 
 ###############################################################################
@@ -60,7 +60,6 @@
 if (!interactive() && any(.path_args %in% c("-h", "--help"))) {
     cat("Path options:\n")
     cat("  --project-dir DIR   Project root (env: CART_ATLAS_PROJECT_DIR; default: Article directory)\n")
-    cat("  --python-path FILE  Python executable for reticulate (env: CART_ATLAS_PYTHON; default: python3 on PATH)\n")
     quit(status = 0)
 }
 project_dir <- normalizePath(
@@ -76,19 +75,9 @@ if (!dir.exists(project_dir)) {
         call. = FALSE
     )
 }
-python_path <- .get_path_arg("--python-path", "CART_ATLAS_PYTHON", Sys.which("python3"))
-if (!nzchar(python_path) || !file.exists(python_path)) {
-    stop(
-        paste(
-            "Python executable does not exist:", python_path,
-            "- set --python-path or CART_ATLAS_PYTHON"
-        ),
-        call. = FALSE
-    )
-}
 
 .generated_input_paths <- c(
-    file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR", "Supplementary_Table_9.csv")
+    file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR", "Supplementary_Table_10.csv")
 )
 
 .input_path <- function(directory, ...) {
@@ -102,7 +91,9 @@ if (!nzchar(python_path) || !file.exists(python_path)) {
             return(input_path)
         }
         stop(
-            paste("Required generated input file does not exist. Checked:", paste(c(path, input_path), collapse = ", ")),
+            paste("Required generated input file does not exist. Checked:",
+                  paste(c(path, input_path), collapse = ", "),
+                  "- run Supplementary_Table_10.R to generate the interaction table."),
             call. = FALSE
         )
     }
@@ -114,38 +105,22 @@ if (!nzchar(python_path) || !file.exists(python_path)) {
     path
 }
 
-##### Import libraries #####
-library(tidyverse)
-library(cowplot)
-library(patchwork)
-library(dreamlet)
-library(SingleCellExperiment)
-library(zenith)
-library(zellkonverter)
-library(kableExtra)
-library(scattermore)
-library(EnrichmentBrowser)
-library(GSEABase)
-library(Cairo)
-library(SMFilter)
-
-library(reticulate)
-use_python(python_path)
-anndata <- reticulate::import("anndata")
-
-.current_dir <- file.path(.article_dir, "3_Plotting", "Functions")
-source(.input_path(.current_dir, "add_NTotalGenes.R"))
-
 set.seed(2504)
 
 ##### Read files #####
 .current_dir <- file.path(project_dir, "Resultados", "CD8_Short_Anytime_CR")
-Final_result <- read.csv(.input_path(.current_dir, "Supplementary_Table_9.csv")) # Interaction results for Fig. 3h
-required_columns <- c("coef", "delta", "se", "FDR_global")
+Final_result <- read.csv(.input_path(.current_dir, "Supplementary_Table_10.csv")) # Interaction results for Fig. 3h
+estimate_columns <- c("delta", "se", "FDR_global")
+required_columns <- c("program", "coef", estimate_columns)
+expected_programs <- c("OXPHOS", "Wnt", "TGF-beta receptor regulation")
 interaction_contrast <- "Time_Point_RangesEarly:Response_GroupNRPR"
-if (!all(required_columns %in% names(Final_result)) || nrow(Final_result) == 0L ||
-    anyNA(Final_result$coef) || !all(Final_result$coef == interaction_contrast)) {
-    stop("Run Supplementary_Table_09.R to generate the interaction table.", call. = FALSE)
+if (!all(required_columns %in% names(Final_result)) ||
+    nrow(Final_result) != length(expected_programs) ||
+    !setequal(Final_result$program, expected_programs) ||
+    anyNA(Final_result$coef) || !all(Final_result$coef == interaction_contrast) ||
+    !all(vapply(Final_result[estimate_columns], function(x) is.numeric(x) && all(is.finite(x)), logical(1)))) {
+    stop("Expected one complete interaction result per Fig. 3h pathway. Run Supplementary_Table_10.R.",
+        call. = FALSE)
 }
 Final_result
 

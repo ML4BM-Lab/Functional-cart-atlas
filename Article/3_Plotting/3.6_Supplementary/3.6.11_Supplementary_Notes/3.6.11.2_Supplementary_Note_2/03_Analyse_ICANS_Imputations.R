@@ -5,7 +5,7 @@
 # Author: Sergio Cámara Peña
 # Version: FINAL
 # Additional info: Requires mice and the RDS from 02_Impute_ICANS.R, or an
-# existing compatible RDS, and the global CSV from Supplementary_Table_10_Exact_CI.R.
+# existing compatible RDS, and the global CSV from Supplementary_Table_12_Exact_CI.R.
 # Machine: Rocinante
 
 ###############################################################################
@@ -69,11 +69,11 @@ if (any(.path_args %in% c("-h", "--help"))) {
   cat("  --project-dir DIR    Project root (env: CART_ATLAS_PROJECT_DIR; default: Article directory)\n")
   cat("  --output-dir DIR     Default: PROJECT_DIR/Resultados_Figuras/Data/Supplementary_Note_2\n")
   cat("  --imputations FILE   Default: OUTPUT_DIR/MI_imputation_models.RDS\n")
-  cat("  --table10-ci FILE    Default: PROJECT_DIR/Resultados_Figuras/Data/Supplementary_Table_10_Exact_CI.csv\n")
+  cat("  --table12-ci FILE    Default: PROJECT_DIR/Resultados_Figuras/Data/Supplementary_Table_12_Exact_CI.csv\n")
   quit(status = 0)
 }
 .options <- .parse_path_args(
-  .path_args, c("--project-dir", "--output-dir", "--imputations", "--table10-ci")
+  .path_args, c("--project-dir", "--output-dir", "--imputations", "--table12-ci")
 )
 project_dir <- .options[["--project-dir"]]
 if (is.null(project_dir)) {
@@ -98,28 +98,32 @@ imputation_file <- .options[["--imputations"]]
 if (is.null(imputation_file)) {
   imputation_file <- file.path(output_dir, "MI_imputation_models.RDS")
 }
-reference_file <- .options[["--table10-ci"]]
+reference_file <- .options[["--table12-ci"]]
 if (is.null(reference_file)) {
-  reference_file <- file.path(
-    project_dir, "Resultados_Figuras", "Data", "Supplementary_Table_10_Exact_CI.csv"
+  reference_candidates <- file.path(
+    c(file.path(project_dir, "Resultados_Figuras", "Data"), file.path(project_dir, "Input")),
+    "Supplementary_Table_12_Exact_CI.csv"
   )
+} else {
+  reference_candidates <- path.expand(reference_file)
 }
 imputation_file <- path.expand(imputation_file)
-reference_file <- path.expand(reference_file)
+available <- reference_candidates[file_test("-f", reference_candidates)]
 output_file <- file.path(output_dir, "Supplementary_Note_2_ICANS_Sensitivity_Results.csv")
 if (!file_test("-f", imputation_file)) {
   stop("Imputation RDS does not exist: ", imputation_file,
        " - run 02_Impute_ICANS.R or set --imputations.", call. = FALSE)
 }
-if (!file_test("-f", reference_file)) {
-  stop("Table 10 reference CSV does not exist: ", reference_file,
-       " - run Supplementary_Table_10_Exact_CI.R or set --table10-ci.", call. = FALSE)
+if (!length(available)) {
+  stop("Table 12 reference CSV does not exist. Checked: ", paste(reference_candidates, collapse = ", "),
+       " - run Supplementary_Table_12_Exact_CI.R or set --table12-ci.", call. = FALSE)
 }
+reference_file <- available[[1]]
 if (file.exists(output_file)) {
   stop("Output file already exists: ", output_file, call. = FALSE)
 }
 
-##### Read the global complete-case result from Supplementary Table 10 #####
+##### Read the global complete-case result from Supplementary Table 12 #####
 reference <- read.csv(reference_file, stringsAsFactors = FALSE)
 estimate_columns <- c("Odds_Ratio", "P_Value", "OR_Exact_CI_Low", "OR_Exact_CI_High")
 reference_columns <- c(
@@ -127,7 +131,7 @@ reference_columns <- c(
   "Exact2x2_Version"
 )
 if (nrow(reference) != 1L || !all(reference_columns %in% names(reference))) {
-  stop("The Table 10 reference must contain one global result and its method metadata.")
+  stop("The Table 12 reference must contain one global result and its method metadata.")
 }
 if (
   anyNA(reference[reference_columns]) ||
@@ -140,11 +144,11 @@ if (
   reference$Confidence_Level != 0.95 || reference$Multiplicity_Adjustment != "None" ||
   !nzchar(reference$Exact2x2_Version)
 ) {
-  stop("The Table 10 reference must contain a valid 95% minlike interval and an unadjusted P value.")
+  stop("The Table 12 reference must contain a valid 95% minlike interval and an unadjusted P value.")
 }
 
 complete_case <- data.frame(
-  Analysis = "Original complete-case Supplementary Table 10",
+  Analysis = "Original complete-case Supplementary Table 12",
   Extrapolative = FALSE,
   N_imputations = NA_integer_,
   Regression_N_min = NA_integer_,

@@ -98,7 +98,7 @@ if (!nzchar(python_path) || !file.exists(python_path)) {
     }
     if (path %in% .generated_input_paths) {
         input_path <- file.path(project_dir, "Input", basename(path))
-        if (file.exists(input_path)) {
+        if (file_test("-f", input_path)) {
             return(input_path)
         }
         stop(
@@ -146,7 +146,8 @@ set.seed(2504)
 
 ## Read files
 .current_dir <- file.path(project_dir, "Resultados", "IP_comparison")
-Final_result_2D <- readRDS(.input_path(.current_dir, "Final_filtered.RDS")) # This object comes from "Dreamlet_IP_comparison.R" script
+result_path <- .input_path(.current_dir, "Final_filtered.RDS")
+Final_result_2D <- readRDS(result_path) # This object comes from "Dreamlet_IP_comparison.R" script
 
 ###############################################################################
 ###############################################################################
@@ -156,23 +157,16 @@ Final_result_2D <- readRDS(.input_path(.current_dir, "Final_filtered.RDS")) # Th
 ###############################################################################
 ###############################################################################
 
-## 2D - Summary 
-head(Final_result_2D)
-
-Final_result_2D_noPR <- Final_result_2D %>%
-  dplyr::mutate(assay = as.character(assay)) %>%
-  dplyr::filter(assay != "[PR]_vs_[rest]")
-
-head(Final_result_2D_noPR)
-
-table(Final_result_2D$assay)
-table(Final_result_2D_noPR$assay)
-
-p6 <- plotZenithResults(Final_result_2D_noPR, Inf, Inf, sortByGeneset = FALSE)
+## 2D - Summary
+if (!isTRUE(nrow(Final_result_2D) == 7L) || !isTRUE(all(Final_result_2D$assay == "[CR]_vs_[NR]"))) {
+    stop("Expected the seven CR-vs-NR rows in ", result_path,
+         ". Run the current Dreamlet_IP_comparison.R with the same project directory.", call. = FALSE)
+}
+p6 <- plotZenithResults(Final_result_2D, Inf, Inf, sortByGeneset = FALSE)
 
 # Plot results, but with no limit based on the highest/lowest t-statistic
 cairo_pdf(.output_path(.current_dir, "2D.pdf"), width=10, height = 10)
-p6
+print(p6)
 dev.off()
 
 ################################

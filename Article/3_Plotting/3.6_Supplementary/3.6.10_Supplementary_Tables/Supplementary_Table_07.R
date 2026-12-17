@@ -131,120 +131,89 @@ if (!nzchar(python_path) || !file.exists(python_path)) {
 
 ##### Import libraries #####
 library(tidyverse)
-library(cowplot)
-library(patchwork)
-library(dreamlet)
-library(SingleCellExperiment)
-library(zenith)
-library(zellkonverter)
-library(kableExtra)
-library(scattermore)
-library(EnrichmentBrowser)
-library(GSEABase)
-library(Cairo)
-library(SMFilter)
-library(scater)
-library(coin)
-library(see)
-
 library(reticulate)
 use_python(python_path)
-anndata <- reticulate::import("anndata")
 
-.current_dir <- file.path(.article_dir, "3_Plotting", "Functions")
-source(.input_path(.current_dir, "add_NTotalGenes.R"))
-
-## Set random seed
-set.seed(2504)
-
-##### Supplementary Table 7 #####
-## Read files
+##### Read metadata and IL10 counts from the backed atlas #####
 path <- file.path(project_dir, "Input")
 file <- .input_path(path, "Python_scVI_adata_big_V4_state4.h5ad")
-adata <- anndata$read_h5ad(file)
+atlas <- reticulate::import("anndata", convert = FALSE)$read_h5ad(file, backed = "r")
+obs <- reticulate::py_to_r(atlas$obs)
+keep <- with(obs, Antigen %in% "Blood" & Time_Point_Ranges %in% "Infusion_Product" &
+  !is.na(Stimulated) & Stimulated != "YES" & STATUS %in% "DISEASE" &
+  !is.na(Anytime_CR) & Max_Response %in% c("CR", "NR"))
 
-sce <- AnnData2SCE(adata, "counts", uns = FALSE, obsm = FALSE, obsp = FALSE)
-sce
-assay(sce, "counts") %>% max()
+rows <- reticulate::import("numpy", convert = FALSE)$array(keep)
+genes <- reticulate::py_to_r(atlas$var_names$tolist())
+stopifnot(sum(genes == "IL10") == 1L)
+view <- reticulate::py_get_item(atlas, reticulate::tuple(rows, "IL10"))
+il10_counts <- as.numeric(reticulate::py_to_r(view$X$toarray()))
+atlas$file$close()
+stopifnot(all(is.finite(il10_counts)), all(il10_counts >= 0),
+          all(il10_counts == floor(il10_counts)))
 
-print((sce %>% dim())[2])
+##### Pool infusion products by patient and subtype #####
+cells <- obs[keep, ] %>%
+  transmute(Norm_Patient_Name, Study = orig_ident,
+            Response = factor(Max_Response, levels = c("CR", "NR")),
+            Cell_Type = manual_celltype_annotation_high,
+            IL10_Positive = il10_counts > 0)
 
-## Filter object
-filtered_sce <- sce[, colData(sce)$Antigen == "Blood"]
-print((filtered_sce %>% dim())[2])
+patients <- distinct(cells, Norm_Patient_Name, Study, Response)
+stopifnot(!anyNA(patients), !anyDuplicated(patients$Norm_Patient_Name))
 
-filtered_sce <- filtered_sce[, colData(filtered_sce)$Time_Point_Ranges == "Infusion_Product"]
-print((filtered_sce %>% dim())[2])
+subtype_counts <- cells %>%
+  filter(!is.na(Cell_Type)) %>%
+  group_by(Norm_Patient_Name, Cell_Type) %>%
+  summarise(Cells = n(), IL10_Positive_Cells = sum(IL10_Positive), .groups = "drop")
 
-filtered_sce <- filtered_sce[, !((colData(filtered_sce)$Time_Point_Ranges == "Infusion_Product") & (colData(filtered_sce)$Stimulated == "YES"))]
-print((filtered_sce %>% dim())[2])
+patient_counts <- crossing(patients, Cell_Type = sort(unique(subtype_counts$Cell_Type))) %>%
+  left_join(subtype_counts, by = c("Norm_Patient_Name", "Cell_Type")) %>%
+  mutate(Cells = coalesce(Cells, 0L),
+         IL10_Positive_Cells = coalesce(IL10_Positive_Cells, 0L),
+         IL10_Positive_Percent = if_else(Cells > 0L, 100 * IL10_Positive_Cells / Cells, NA_real_))
 
-filtered_sce <- filtered_sce[, colData(filtered_sce)$STATUS == "DISEASE"]
-print((filtered_sce %>% dim())[2])
-
-colData(filtered_sce)$Age_Range <- factor(colData(filtered_sce)$Age_Range, levels = c("<20", "20-40", "40-60", ">60"), ordered=TRUE)
-
-## Remove NAs to avoid any further problems
-table(filtered_sce$Anytime_CR, useNA = "ifany")
-filtered_sce <- filtered_sce[, !is.na(filtered_sce$Anytime_CR)]
-table(filtered_sce$Anytime_CR, useNA = "ifany")
-
-## Do these cells express more IL-10?
-# Get unique cell types
-perform_fisher_test <- function(cell_type) {
-  # Subset the data for the given cell type
-  cell_indices <- filtered_sce$manual_celltype_annotation_high == cell_type
-
-  # Create contingency table
-  contingency_table <- table(
-    IL10_expr = assay(filtered_sce, "counts")["IL10", cell_indices] > 0,
-    Response = filtered_sce$Max_Response[cell_indices]
-  )
-  
-  # Ensure both "CR" and "NR" exist in the table
-  expected_levels <- c("CR", "NR")
-  contingency_table <- contingency_table[, expected_levels, drop = FALSE]
-  
-  # Ensure the table is 2x2 (force missing rows/columns to be zero)
-  if (!all(c(TRUE, FALSE) %in% rownames(contingency_table))) {
-    full_table <- matrix(0, nrow = 2, ncol = 2,
-                         dimnames = list(IL10_expr = c(FALSE, TRUE), Response = expected_levels))
-    full_table[rownames(contingency_table), ] <- contingency_table
-    contingency_table <- full_table
+##### Fit the patient-level contrast in studies with both responses #####
+fit_subtype <- function(data) {
+  model_data <- data %>%
+    filter(Cells > 0L) %>%
+    group_by(Study) %>%
+    filter(n_distinct(Response) == 2L) %>%
+    ungroup() %>%
+    droplevels()
+  result <- tibble(N_NR = sum(model_data$Response == "NR"),
+                   N_CR = sum(model_data$Response == "CR"),
+                   `NR - CR (percentage points)` = NA_real_, `P value` = NA_real_)
+  if (nrow(model_data) == 0L) {
+    return(result)
   }
-  
-  # Perform Fisher's test
-  test_result <- fisher.test(contingency_table)
-  
-  return(list(
-    cell_type = cell_type,
-    contingency_table = contingency_table,
-    p_value = test_result$p.value,
-    odds_ratio = test_result$estimate
-  ))
+
+  # A single study contributes only an intercept.
+  formula <- if (n_distinct(model_data$Study) > 1L) {
+    IL10_Positive_Percent ~ Response + Study
+  } else {
+    IL10_Positive_Percent ~ Response
+  }
+  fit <- lm(formula, data = model_data)
+  estimate <- coef(fit)[["ResponseNR"]]
+  result$`NR - CR (percentage points)` <- estimate
+  if (df.residual(fit) > 0L && all(hatvalues(fit) < 1 - sqrt(.Machine$double.eps))) {
+    se <- sqrt(sandwich::vcovHC(fit, type = "HC3")["ResponseNR", "ResponseNR"])
+    if (is.finite(se) && se > 0) {
+      result$`P value` <- 2 * pt(-abs(estimate / se), df = df.residual(fit))
+    }
+  }
+  result
 }
 
-cell_types <- filtered_sce$manual_celltype_annotation_high %>% unique()
+results <- patient_counts %>%
+  group_by(Cell_Type) %>%
+  group_modify(~ fit_subtype(.x)) %>%
+  ungroup()
+print(results, n = Inf)
 
-# Apply function to all cell types
-fisher_results <- lapply(cell_types, perform_fisher_test)
+.current_dir <- file.path(project_dir, "Resultados_Figuras", "Data")
+write.csv(patient_counts, .output_path(.current_dir, "Figure_2G_Percentages.csv"), row.names = FALSE)
+write.csv(results, .output_path(.current_dir, "Supplementary_Table_7.csv"), row.names = FALSE)
 
-# Remove NULL results
-fisher_results <- fisher_results[!sapply(fisher_results, is.null)]
-
-# Print results
-fisher_results
-
-fisher_table <- do.call(rbind, lapply(fisher_results, function(result) {
-  data.frame(
-    Cell_Type = result$cell_type,
-    as.data.frame(as.table(result$contingency_table)),
-    Odds_Ratio = unname(result$odds_ratio),
-    P_Value = result$p_value
-  )
-}))
-write.csv(fisher_table, .output_path(file.path(project_dir, "Resultados_Figuras", "Data"), "Supplementary_Table_7.csv"), row.names = FALSE)
-
-################################
-######## END OF SCRIPT #########
-################################
+##### END OF SCRIPT #####

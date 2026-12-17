@@ -84,7 +84,6 @@ import milopy.core as milo
 import milopy.plot as milopl
 import milopy.utils
 import numpy as np
-import scProportionTest as pt
 
 from matplotlib.colors import to_rgb
 import matplotlib.patches as mpatches

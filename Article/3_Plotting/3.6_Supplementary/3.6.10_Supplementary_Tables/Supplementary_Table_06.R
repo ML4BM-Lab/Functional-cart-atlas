@@ -5,7 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 04/06/2025
 # Version: FINAL
-# Additional info: Run AUCell_CD8_IL10_NR.R and AUCell_CD8_IL10_CR.R first to generate auc_long_NR.RDS and auc_long_CR.RDS, respectively.
+# Additional info: Run AUCell_CD8_IL10_CR.R or AUCell_CD8_IL10_NR.R first to generate both auc_long RDS files.
 # Machine: Rocinante
 
 ###############################################################################
@@ -60,7 +60,6 @@
 if (!interactive() && any(.path_args %in% c("-h", "--help"))) {
     cat("Path options:\n")
     cat("  --project-dir DIR   Project root (env: CART_ATLAS_PROJECT_DIR; default: Article directory)\n")
-    cat("  --python-path FILE  Python executable for reticulate (env: CART_ATLAS_PYTHON; default: python3 on PATH)\n")
     quit(status = 0)
 }
 project_dir <- normalizePath(
@@ -76,38 +75,16 @@ if (!dir.exists(project_dir)) {
         call. = FALSE
     )
 }
-python_path <- .get_path_arg("--python-path", "CART_ATLAS_PYTHON", Sys.which("python3"))
-if (!nzchar(python_path) || !file.exists(python_path)) {
-    stop(
-        paste(
-            "Python executable does not exist:", python_path,
-            "- set --python-path or CART_ATLAS_PYTHON"
-        ),
-        call. = FALSE
-    )
-}
-
-.generated_input_paths <- c(
-    file.path(project_dir, "Resultados", "AUCell_CD8_IL10_NR", "auc_long_NR.RDS"),
-    file.path(project_dir, "Resultados", "AUCell_CD8_IL10_CR", "auc_long_CR.RDS")
-)
-
 .input_path <- function(directory, ...) {
     path <- file.path(directory, ...)
-    if (file.exists(path) || dir.exists(path)) {
+    if (file_test("-f", path)) {
         return(path)
     }
-    if (path %in% .generated_input_paths) {
-        input_path <- file.path(project_dir, "Input", basename(path))
-        if (file.exists(input_path)) {
-            return(input_path)
-        }
-        stop(
-            paste("Required generated input file does not exist. Checked:", paste(c(path, input_path), collapse = ", ")),
-            call. = FALSE
-        )
+    alternate <- file.path(project_dir, "Input", basename(path))
+    if (file_test("-f", alternate)) {
+        return(alternate)
     }
-    stop(paste("Required input path does not exist:", path), call. = FALSE)
+    stop("Required input file does not exist. Checked: ", path, ", ", alternate, call. = FALSE)
 }
 .output_path <- function(directory, ...) {
     path <- file.path(directory, ...)
@@ -116,94 +93,64 @@ if (!nzchar(python_path) || !file.exists(python_path)) {
 }
 
 ##### Import libraries #####
-library(tidyverse)
-library(cowplot)
-library(patchwork)
-library(dreamlet)
-library(SingleCellExperiment)
-library(zenith)
-library(zellkonverter)
-library(kableExtra)
-library(scattermore)
-library(EnrichmentBrowser)
-library(GSEABase)
-library(Cairo)
-library(SMFilter)
-library(scater)
-library(coin)
-library(see)
+library(dplyr)
+library(lmerTest)
 
-library(reticulate)
-use_python(python_path)
-anndata <- reticulate::import("anndata")
-
-.current_dir <- file.path(.article_dir, "3_Plotting", "Functions")
-source(.input_path(.current_dir, "add_NTotalGenes.R"))
-
-## Set random seed
-set.seed(2504)
-
-# See AUCell_CD8_IL10_CR.R and AUCell_CD8_IL10_NR.R for additional plots and tests.
-
+##### Read the per-cell scores in their original atlas order #####
 .current_dir <- file.path(project_dir, "Resultados", "AUCell_CD8_IL10_NR")
 auc_long_NR <- readRDS(.input_path(.current_dir, "auc_long_NR.RDS"))
 
 .current_dir <- file.path(project_dir, "Resultados", "AUCell_CD8_IL10_CR")
 auc_long_CR <- readRDS(.input_path(.current_dir, "auc_long_CR.RDS"))
 
-# Add condition labels
-auc_long_NR$Group <- "NR"
-auc_long_CR$Group <- "CR"
-
-# Combine
-auc_combined <- rbind(auc_long_NR, auc_long_CR)
-
-## Wilcoxon additional test
-wilcoxon_results <- auc_combined %>%
-  group_by(Cell_Type) %>%
-  summarise(
-    p_value = wilcox.test(AUC[Group == "NR"], AUC[Group == "CR"])$p.value,
-    NR_median = median(AUC[Group == "NR"]),
-    CR_median = median(AUC[Group == "CR"]),
-    N_NR = sum(Group == "NR"),
-    N_CR = sum(Group == "CR")
-  ) %>%
-  mutate(p_adj = p.adjust(p_value, method = "BH"))
-
-wilcoxon_results <- wilcoxon_results %>%
-  mutate(delta_median = NR_median - CR_median)
-
-print(wilcoxon_results)
-
-# Get asterisk significance
-get_significance <- function(p) {
-  if (p < 0.001) {
-    return("***")
-  } else if (p < 0.01) {
-    return("**")
-  } else if (p < 0.05) {
-    return("*")
-  } else {
-    return("ns")
-  }
+required <- c("Cell", "Cell_Type", "AUC", "Response", "Study", "Norm_Patient_Name", "Atlas_Order")
+if (!all(required %in% intersect(names(auc_long_NR), names(auc_long_CR)))) {
+  stop("Run either AUCell_CD8_IL10 producer to regenerate the scores and patient metadata.")
 }
+# Match the 15 significant digits in the validated per-cell export.
+auc_combined <- bind_rows(auc_long_NR, auc_long_CR) %>%
+  arrange(Atlas_Order) %>%
+  mutate(AUC = type.convert(sprintf("%.15g", AUC), as.is = TRUE),
+         Response = factor(Response, levels = c("CR", "NR")),
+         Study = as.character(Study), Norm_Patient_Name = as.character(Norm_Patient_Name))
+stopifnot(!anyDuplicated(auc_combined$Cell), !anyNA(auc_combined[required]),
+          identical(auc_combined$Atlas_Order, seq_len(nrow(auc_combined))))
+patients <- distinct(auc_combined, Norm_Patient_Name, Study, Response)
+stopifnot(!anyDuplicated(patients$Norm_Patient_Name))
 
-# Add significance column
-wilcoxon_results <- wilcoxon_results %>%
-  mutate(Significance = sapply(p_adj, get_significance))
+# Keep the patients in studies with both responses within each subtype.
+auc_eligible <- auc_combined %>%
+  group_by(Cell_Type, Study) %>%
+  filter(n_distinct(Response) == 2L) %>%
+  ungroup()
 
-# Print table
-wilcoxon_results %>%
-  dplyr::select(Cell_Type, N_NR, N_CR, NR_median, CR_median, delta_median, p_value, p_adj, Significance) %>%
-  print(n = Inf, width = Inf)
-
-if (TRUE) {
-  write.csv(
-    wilcoxon_results %>%
-      dplyr::select(Cell_Type, N_NR, N_CR, NR_median, CR_median, delta_median, p_value, p_adj, Significance),
-    file = .output_path(file.path(project_dir, "Resultados_Figuras", "Data"), "Supplementary_Table_6.csv"),
-    row.names = FALSE
+##### Fit the mixed model once per subtype #####
+fit_subtype <- function(data) {
+  fit <- lmer(AUC ~ Response + Study + (1 | Norm_Patient_Name), data = data, REML = TRUE,
+              control = lme4::lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 100000)))
+  response <- coef(summary(fit, ddf = "Satterthwaite"))["ResponseNR", ]
+  patients <- distinct(data, Norm_Patient_Name, Response)
+  tibble(
+    N_NR = sum(patients$Response == "NR"),
+    N_CR = sum(patients$Response == "CR"),
+    NR_median = median(data$AUC[data$Response == "NR"]),
+    CR_median = median(data$AUC[data$Response == "CR"]),
+    `NR - CR (AUC)` = unname(response["Estimate"]),
+    `P value` = unname(response["Pr(>|t|)"]),
+    SE = unname(response["Std. Error"]),
+    df = unname(response["df"])
   )
 }
 
-##################### END OF SCRIPT #####################
+model_results <- auc_eligible %>%
+  group_by(Cell_Type) %>%
+  group_modify(~ fit_subtype(.x)) %>%
+  ungroup()
+table_6 <- select(model_results, -SE, -df)
+print(table_6, n = Inf)
+
+.current_dir <- file.path(project_dir, "Resultados_Figuras", "Data")
+write.csv(table_6, .output_path(.current_dir, "Supplementary_Table_6.csv"), row.names = FALSE)
+saveRDS(auc_eligible, .output_path(.current_dir, "Supplementary_Table_6_AUC.RDS"))
+
+##### END OF SCRIPT #####

@@ -5,6 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 20/03/2025
 # Version: FINAL
+# Additional info: This script generates the CR and NR outputs in one AUCell run.
 # Machine: Rocinante
 
 ###############################################################################
@@ -130,266 +131,123 @@ if (!nzchar(python_path) || !file.exists(python_path)) {
 }
 
 ##### Import libraries #####
-library(tidyverse)
-library(cowplot)
-library(patchwork)
-library(dreamlet)
-library(SingleCellExperiment)
-library(zenith)
-library(zellkonverter)
-library(kableExtra)
-library(scattermore)
-library(EnrichmentBrowser)
-library(GSEABase)
-library(Cairo)
-library(SMFilter)
 library(AUCell)
-library(reshape2)
-library(ggsignif)
-
+library(ggplot2)
 library(reticulate)
 use_python(python_path)
-anndata <- reticulate::import("anndata")
 
-.current_dir <- file.path(.article_dir, "3_Plotting", "Functions")
-source(.input_path(.current_dir, "add_NTotalGenes.R"))
-source(.input_path(.current_dir, "extract_gene_sets.R"))
-
-set.seed(2504)
-
-##### Read files #####
+##### Read X from the backed atlas in its original cell and gene order #####
 path <- file.path(project_dir, "Input")
 file <- .input_path(path, "Python_scVI_adata_big_V4_state4.h5ad")
-adata <- anndata$read_h5ad(file)
+atlas <- reticulate::import("anndata", convert = FALSE)$read_h5ad(file, backed = "r")
+obs <- reticulate::py_to_r(atlas$obs)
+cell_types <- c("CD4 central memory", "CD4 effector memory", "CD8 cytotoxic",
+                "CD8 effector memory", "Proliferative T cells", "Regulatory T cells")
+keep <- with(obs, Antigen %in% "Blood" & Time_Point_Ranges %in% "Infusion_Product" &
+  STATUS %in% "DISEASE" & Stimulated %in% "NO" & Max_Response %in% c("CR", "NR") &
+  manual_celltype_annotation_high %in% cell_types)
+rows <- reticulate::import("numpy", convert = FALSE)$array(keep)
+all_genes <- reticulate::import_builtins(convert = FALSE)$slice(NULL)
+view <- reticulate::py_get_item(atlas, reticulate::tuple(rows, all_genes))
+counts_csc <- view$X$transpose()$tocsc()
+invisible(counts_csc$sort_indices())
+counts <- reticulate::py_to_r(counts_csc)
+features <- unlist(reticulate::py_to_r(view$var_names$tolist()), use.names = FALSE)
+cells <- unlist(reticulate::py_to_r(view$obs_names$tolist()), use.names = FALSE)
+atlas$file$close()
+rm(counts_csc, view, atlas)
 
-sce <- AnnData2SCE(adata, "counts", uns = FALSE, obsm = FALSE, obsp = FALSE)
-sce
-assay(sce, "counts") %>% max()
+metadata <- obs[keep, ]
+stopifnot(identical(rownames(metadata), cells), !anyDuplicated(cells),
+          !anyDuplicated(features))
+dimnames(counts) <- list(features, cells)
+rm(obs)
 
-print((sce %>% dim())[2])
-
-##### Filter object #####
-filtered_sce <- sce[, colData(sce)$Antigen == "Blood"]
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, ((colData(filtered_sce)$Time_Point_Ranges == "Infusion_Product") & (colData(filtered_sce)$Stimulated == "NO"))]
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, !is.na(filtered_sce$Max_Response)]
-filtered_sce <- filtered_sce[, ((colData(filtered_sce)$Max_Response == "CR"))]
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, ((colData(filtered_sce)$STATUS == "DISEASE"))]
-print((filtered_sce %>% dim())[2])
-
-colData(filtered_sce)$Age_Range <- factor(colData(filtered_sce)$Age_Range, levels = c("<20", "20-40", "40-60", ">60"), ordered=TRUE)
-print((filtered_sce %>% dim())[2])
-
-filtered_sce <- filtered_sce[, ((colData(filtered_sce)$manual_celltype_annotation_high %in% c("CD8 cytotoxic", "CD8 effector memory", "CD4 central memory", "Proliferative T cells", "Regulatory T cells", "CD4 effector memory")) )]
-print((filtered_sce %>% dim())[2])
-
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
-##### Load signatures #####
-############################################################################################################################################################################################################
-############################################################################################################################################################################################################
-
+##### Filter the IL10 pathway genes across both responses #####
 genes_IL10 <- c(
-  "TNFRSF1B", "TNFRSF1A", "PTGS2", "CXCL2", "ICAM1", "TIMP1", "CCL22", "FCER2", 
-  "TYK2", "CSF3", "CCL2", "IL10RA", "IL12B", "CD86", "IL1A", "CCL20", "IL1R2", 
-  "IL1R1", "CD80", "CCR2", "IL1B", "LIF", "IL6", "IL10", "IL1RN", "IL18", "CCR5", 
-  "JAK1", "CXCL1", "CCR1", "CSF2", "STAT3", "IL12A", "CXCL10", "PTAFR", "CXCL8", 
+  "TNFRSF1B", "TNFRSF1A", "PTGS2", "CXCL2", "ICAM1", "TIMP1", "CCL22", "FCER2",
+  "TYK2", "CSF3", "CCL2", "IL10RA", "IL12B", "CD86", "IL1A", "CCL20", "IL1R2",
+  "IL1R1", "CD80", "CCR2", "IL1B", "LIF", "IL6", "IL10", "IL1RN", "IL18", "CCR5",
+  "JAK1", "CXCL1", "CCR1", "CSF2", "STAT3", "IL12A", "CXCL10", "PTAFR", "CXCL8",
   "FPR1", "CCL19", "CSF1", "TNF", "IL10RB", "CCL5", "CCL4", "CCL3L1", "CCL3"
 )
 
-# Extract count matrix
-counts_matrix <- assay(filtered_sce, "counts")
+genes_present <- intersect(genes_IL10, rownames(counts))
+total_counts <- Matrix::rowSums(counts[genes_present, , drop = FALSE])
+signature <- genes_present[total_counts >= 50]
+auc_max_rank <- 2437L
+stopifnot(length(signature) == 39L, nrow(counts) >= auc_max_rank)
+message("AUCell: ", ncol(counts), " cells, ", length(signature),
+        " signature genes, aucMaxRank = ", auc_max_rank)
+message("Signature: ", paste(signature, collapse = ", "))
 
-# Filter genes from the list that are in count matrix
-genes_presentes <- genes_IL10[genes_IL10 %in% rownames(counts_matrix)]
+##### Calculate AUCell in consecutive blocks of the mixed-response matrix #####
+# Keep the atlas order and the block-specific seeds for reproducible ranking ties.
+cell_index <- seq_len(ncol(counts))
+blocks <- split(cell_index, ceiling(cell_index / 2048L))
+workers <- as.integer(Sys.getenv("ATLAS_AUC_WORKERS", "8"))
+stopifnot(!is.na(workers), workers >= 1L)
 
-# Identify genes with total expression 0
-expresion_total <- rowSums(counts_matrix[genes_presentes, , drop = FALSE])
-table(expresion_total)
+score_block <- function(i) {
+  set.seed(2504L + i - 1L)
+  result <- AUCell_run(counts[, blocks[[i]], drop = FALSE], list(IL10_Signature = signature),
+                        aucMaxRank = auc_max_rank, normAUC = TRUE, keepZeroesAsNA = FALSE,
+                        BPPARAM = BiocParallel::SerialParam())
+  message("Completed AUC block ", i, " of ", length(blocks))
+  result
+}
+block_auc <- parallel::mclapply(seq_along(blocks), score_block, mc.cores = workers,
+                                mc.preschedule = FALSE, mc.set.seed = FALSE)
+failed <- !vapply(block_auc, inherits, logical(1), what = "aucellResults")
+if (any(failed)) {
+  stop("AUCell block ", which(failed)[1], " failed: ", block_auc[[which(failed)[1]]])
+}
+all_auc <- do.call(cbind, block_auc)
+scores <- getAUC(all_auc)
+stopifnot(identical(colnames(scores), cells), all(is.finite(scores)),
+          all(scores >= 0 & scores <= 1))
 
-# Genes that have less than 50 total counts in between all cells are removed to avoid noise
-genes_filtrados <- genes_presentes[expresion_total >= 50]
+##### Save the original per-response outputs #####
+for (response in c("CR", "NR")) {
+  group <- metadata$Max_Response == response
+  cells_AUC <- all_auc[, group, drop = FALSE]
+  auc_long <- data.frame(
+    Cell = cells[group],
+    Cell_Type = factor(metadata$manual_celltype_annotation_high[group], levels = cell_types),
+    Pathway = factor("AUC_IL10_Signature"),
+    AUC = as.numeric(scores[1, group]),
+    Response = metadata$Max_Response[group],
+    Study = metadata$orig_ident[group],
+    Norm_Patient_Name = metadata$Norm_Patient_Name[group],
+    Product_norm = metadata$Product_norm[group],
+    Atlas_Order = cell_index[group]
+  )
 
-###################################################################################################################################################################################################
-###################################################################################################################################################################################################
-############## AUCell ################
-###################################################################################################################################################################################################
-###################################################################################################################################################################################################
-# Merge all geneset objects
-IL10_Signature <- GeneSet(
-  setName = "IL10_Signature",
-  geneIds = genes_filtrados
-)
-
-# Convert GeneSet to a named list
-Gene_Sets_Merged <- list(
-  IL10_Signature = geneIds(IL10_Signature)  # Extract gene names as vector
-)
-
-# Convert singlecellexperiment to sparse matrix:
-exprMatrix <- assay(filtered_sce)
-exprMatrix <- as(exprMatrix, "dgCMatrix")
-
-# Calculate enrichment scores
-First_Time <- TRUE
-.current_dir <- file.path(project_dir, "Resultados", "AUCell_CD8_IL10_CR")
-if (First_Time) {
-  cells_AUC <- AUCell_run(exprMatrix, Gene_Sets_Merged, BPPARAM = BiocParallel::MulticoreParam(16))
+  .current_dir <- file.path(project_dir, "Resultados", paste0("AUCell_CD8_IL10_", response))
   save(cells_AUC, file = .output_path(.current_dir, "cells_AUC.RData"))
-} else {
-  load(file = .input_path(.current_dir, "cells_AUC.RData"))
+  saveRDS(auc_long, .output_path(.current_dir, paste0("auc_long_", response, ".RDS")))
+
+  cairo_pdf(.output_path(.current_dir, "AUC_violin_CD8_IL10_comparison.pdf"), width = 12, height = 10)
+  print(ggplot(auc_long, aes(x = Cell_Type, y = AUC, fill = Cell_Type)) +
+    geom_violin() +
+    scale_fill_brewer(palette = "Pastel1") +
+    stat_summary(
+      fun.data = "mean_sdl", fun.args = list(mult = 1),
+      geom = "pointrange", color = "black"
+    ) +
+    theme_bw() +
+    theme(
+      axis.text.x = element_text(angle = 45, hjust = 1, size = 14),
+      axis.text.y = element_text(size = 14),
+      axis.title.x = element_text(size = 16),
+      axis.title.y = element_text(size = 16),
+      plot.title = element_text(size = 18, face = "bold"),
+      strip.text.x = element_text(size = 14),
+      panel.grid = element_blank(),
+      legend.position = "none"
+    ) +
+    labs(x = "Cell Type", y = "AUC", title = ""))
+  dev.off()
 }
 
-head(cells_AUC)
-
-# Extract AUC scores as a matrix
-auc_matrix <- as.data.frame(t(getAUC(cells_AUC)))  # Cells in rows, pathways in columns
-
-# Rename pathway columns to start with "AUC_"
-colnames(auc_matrix) <- paste0("AUC_", colnames(auc_matrix))
-
-# Add cell name to column
-auc_matrix$Cell <- rownames(auc_matrix)
-
-# Add a dummy column to track order
-auc_matrix$OrderCheck <- seq_len(nrow(auc_matrix))  # Adds 1,2,3,...
-
-# Convert metadata to a data frame and add explicit Cell column
-metadata_df <- as.data.frame(colData(filtered_sce))
-metadata_df$Cell <- rownames(metadata_df)  # Create an explicit column for cell names
-
-# Merge using the new Cell column
-auc_df <- merge(auc_matrix, metadata_df, by = "Cell", sort = FALSE)
-
-# Check if order is preserved
-if (!all(auc_df$OrderCheck == seq_len(nrow(auc_df)))) {
-  stop("Warning: Merging shuffled the data!")
-} else {
-  message("✅ Merge successful! Order is preserved.")
-}
-
-# Remove dummy column after check
-auc_df$OrderCheck <- NULL
-
-# Set rownames to the 'Cell' column
-rownames(auc_df) <- auc_df$Cell
-
-## Reshape data for ggplot (long format)
-# Get the column indices for "Cell", "Max_Response", "manual_celltype_annotation_high", and AUC columns
-cols_to_select <- c(
-  which(colnames(auc_df) == "Cell"),
-  which(colnames(auc_df) == "manual_celltype_annotation_high"),
-  grep("^AUC_", colnames(auc_df))
-)
-
-# Subset the dataframe using these column indices
-auc_df_clean <- auc_df[, cols_to_select]
-
-# Melt only the AUC columns
-auc_long <- melt(auc_df_clean, 
-                 id.vars = c("Cell", "manual_celltype_annotation_high"), 
-                 measure.vars = grep("^AUC_", colnames(auc_df_clean), value = TRUE))
-
-# Rename columns for clarity
-colnames(auc_long) <- c("Cell", "Cell_Type", "Pathway", "AUC")
-
-# Convert Cell_Type to a factor
-auc_long$Cell_Type <- factor(auc_long$Cell_Type)
-
-# Set output directory
-.current_dir <- file.path(project_dir, "Resultados", "AUCell_CD8_IL10_CR")
-# Save plot as PDF
-cairo_pdf(.output_path(.current_dir, "AUC_violin_CD8_IL10_comparison.pdf"), width = 12, height = 10)
-ggplot(auc_long, aes(x = Cell_Type, y = AUC, fill = Cell_Type)) +
-  geom_violin() +
-  scale_fill_brewer(palette = "Pastel1") +
-  stat_summary(
-    fun.data = "mean_sdl", fun.args = list(mult = 1),
-    geom = "pointrange", color = "black"
-  ) +
-  theme_bw() +
-  theme(
-    axis.text.x = element_text(angle = 45, hjust = 1, size = 14),
-    axis.text.y = element_text(size = 14),
-    axis.title.x = element_text(size = 16),
-    axis.title.y = element_text(size = 16),
-    plot.title = element_text(size = 18, face = "bold"),
-    strip.text.x = element_text(size = 14),
-    panel.grid = element_blank(),
-    legend.position = "none"
-  ) +
-  labs(x = "Cell Type", y = "AUC", title = "")
-dev.off()
-
-## Save auc_long
-.current_dir <- file.path(project_dir, "Resultados", "AUCell_CD8_IL10_CR")
-saveRDS(auc_long, .output_path(.current_dir, "auc_long_CR.RDS"))
-
-# ANOVA
-anova_result <- aov(AUC ~ Cell_Type, data = auc_long)
-
-# ANOVA summary
-summary(anova_result)
-
-print((auc_long %>% dim())[1])
-
-###############################################################################
-##### T.test mean difference CD8 vs rest #####
-###############################################################################
-auc_CD8 <- auc_long
-
-auc_CD8 <- auc_CD8[!(auc_CD8$Cell_Type == "Regulatory T cells"), ]
-print((auc_CD8 %>% dim())[1])
-
-auc_CD8$Dummy <- "Rest"
-auc_CD8$Dummy[(auc_CD8$Cell_Type == "CD8 cytotoxic")] <- "CD8 cytotoxic"
-
-table(auc_CD8$Dummy)
-table(auc_CD8$Cell_Type)
-
-# Filter AUC values for each group
-auc_CD8_cytotoxic <- auc_CD8$AUC[auc_CD8$Dummy == "CD8 cytotoxic"]
-auc_Rest <- auc_CD8$AUC[auc_CD8$Dummy == "Rest"]
-
-var.test(auc_CD8_cytotoxic, auc_Rest)
-
-# 2-sample t-test
-t_test_result <- t.test(auc_CD8_cytotoxic, auc_Rest, var.equal = FALSE)
-
-# Show results
-t_test_result
-
-###############################################################################
-##### T.test mean difference Regulatory vs rest #####
-###############################################################################
-auc_Regulatory <- auc_long
-
-auc_Regulatory <- auc_Regulatory[!(auc_Regulatory$Cell_Type == "CD8 cytotoxic"), ]
-print((auc_Regulatory %>% dim())[1])
-
-auc_Regulatory$Dummy <- "Rest"
-auc_Regulatory$Dummy[(auc_Regulatory$Cell_Type == "Regulatory T cells")] <- "Regulatory T cells"
-
-table(auc_Regulatory$Dummy)
-table(auc_Regulatory$Cell_Type)
-
-# Filter AUC values for each group
-auc_Regulatory_AUC <- auc_Regulatory$AUC[auc_Regulatory$Dummy == "Regulatory T cells"]
-auc_Rest_AUC <- auc_Regulatory$AUC[auc_Regulatory$Dummy == "Rest"]
-
-var.test(auc_Regulatory_AUC, auc_Rest_AUC)
-
-# 2-sample t-test
-t_test_result_2 <- t.test(auc_Regulatory_AUC, auc_Rest_AUC, var.equal = FALSE)
-
-# Show results
-t_test_result_2
-
-#########################
 ##### END OF SCRIPT #####
-#########################

@@ -5,7 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 25/08/2025
 # Version: FINAL
-# Additional info: Run Dreamlet_CD8_short_anytime_CR.R first to generate Final_result_S7A.RDS.
+# Additional info: Run Dreamlet_CD8_short_anytime_CR.R first to generate Final_result_S7A_Joint.RDS.
 # Machine: Rocinante
 
 ###############################################################################
@@ -132,7 +132,7 @@ set.seed(2504)
 
 ## Read files
 .current_dir <- file.path(project_dir, "Input")
-Final_result_S7A <- readRDS(.input_path(.current_dir, "Final_result_S7A.RDS")) # This object comes from "Dreamlet_CD8_short_anytime_CR.R" script
+Final_result_S7A <- readRDS(.input_path(.current_dir, "Final_result_S7A_Joint.RDS")) # This object comes from "Dreamlet_CD8_short_anytime_CR.R" script
 
 ###############################################################################
 ###############################################################################

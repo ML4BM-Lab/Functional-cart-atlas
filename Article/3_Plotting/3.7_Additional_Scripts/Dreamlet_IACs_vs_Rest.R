@@ -641,7 +641,7 @@ WikiPathway_2023_Human_filtered <- WikiPathway_2023_Human[grep(patron_combinado,
 ## Final filtered
 Final_result <- rbind(Reactome_2022_filtered, WikiPathway_2023_Human_filtered)
 
-saveRDS(Final_result, .output_path(project_dir, "Input", "Final_result_S7E.RDS"))
+saveRDS(Final_result, .output_path(project_dir, "Input", "Final_result_S7F.RDS"))
 
 head(Final_result)
 

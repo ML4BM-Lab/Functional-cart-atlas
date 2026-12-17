@@ -34,11 +34,11 @@ for 14 days, excluding the model cache.
 | Image | Real operations exercised |
 |---|---|
 | Rocinante Python 0.2.0 | Demo contract, Scanpy and H5AD operations, complete synthetic PyDESeq2 fit and contrast. |
-| Rocinante R 0.2.2 | Count-preserving AnnData/SCE conversion, robust edgeR, paired dreamlet fit, seeded AUCell rankings and AUC calculation, Table 10 exact Fisher confidence interval, and Supplementary Note 2 imputation and pooling on deterministic synthetic patient data. |
+| Rocinante R 0.2.2 | Count-preserving AnnData/SCE conversion, robust edgeR, paired dreamlet fit, seeded AUCell rankings and AUC calculation, Table 12 exact Fisher confidence interval, and Supplementary Note 2 imputation and pooling on deterministic synthetic patient data. |
 | Margaret Python 0.2.1 | Demo contract, Seurat-v3 HVG, TBB, complete synthetic Milo robust-DA route, published scVI CPU inference, original Figure 1D script. |
 | Margaret R 0.2.1 | Demo contract and count-preserving SCE conversion, robust edgeR, Seurat raster plotting and FastMNN. |
 
-The Note 2 example uses the validated Table 10 output, checks both missingness
+The Note 2 example uses the validated Table 12 output, checks both missingness
 scenarios and verifies pooling against the completed-data fits. It writes
 `note-2-icans.csv` and does not read the full atlas or original patient data.
 
@@ -73,10 +73,10 @@ background. IL10 genes must pass the original >=50-count noise filter on the
 worked subset. Scores must be aligned, finite, bounded and nonconstant; a
 second seeded ranking must reproduce the result.
 
-The Table 10 check runs `Supplementary_Table_10_Exact_CI.R` in a clean R
+The Table 12 check runs `Supplementary_Table_12_Exact_CI.R` in a clean R
 session with a reference 2x2 CSV, without reading the atlas. It validates the
 sample odds ratio, two-sided Fisher p-value, 95% minlike interval and method
-metadata, and saves `table-10-exact-ci.csv`.
+metadata, and saves `table-12-exact-ci.csv`.
 
 `model-smoke.py` verifies the immutable revision and SHA-256 in
 `model.lock.json`, matches the checkpoint's actual `var_names` in exact order,

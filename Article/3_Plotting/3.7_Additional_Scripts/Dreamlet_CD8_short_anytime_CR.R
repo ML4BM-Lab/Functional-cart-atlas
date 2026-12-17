@@ -5,6 +5,7 @@
 # Author: Sergio Cámara Peña
 # Date: 04/12/2024
 # Version: FINAL
+# Additional info: Writes Input/Final_result_S7A_Joint.RDS for 3G.R and Supplementary_S7_AF.R.
 # Machine: Rocinante
 
 ###############################################################################
@@ -731,7 +732,7 @@ Final_result <- rbind(GO_Biological_Process_2023_filtered, WikiPathway_2023_Huma
 
 head(Final_result)
 .current_dir <- file.path(project_dir, "Input")
-saveRDS(Final_result, .output_path(.current_dir, "Final_result_S7A.RDS"))
+saveRDS(Final_result, .output_path(.current_dir, "Final_result_S7A_Joint.RDS"))
 
 p7 <- plotZenithResults(Final_result, Inf, Inf, sortByGeneset = FALSE)
 

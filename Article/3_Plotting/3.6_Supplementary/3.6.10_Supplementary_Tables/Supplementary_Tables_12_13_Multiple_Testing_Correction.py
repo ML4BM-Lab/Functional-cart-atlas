@@ -1,7 +1,7 @@
 ###############################################################################
 ###############################################################################
 
-# Program: Supplementary_Tables_10_11_Multiple_Testing_Correction.py
+# Program: Supplementary_Tables_12_13_Multiple_Testing_Correction.py
 # Author: Sergio Cámara Peña
 # Date: 23/07/2026
 # Version: FINAL
@@ -78,7 +78,7 @@ from statsmodels.stats.multitest import multipletests
 data_dir = project_dir / "Input"
 input_file = _input_path(data_dir, "Python_scVI_adata_big_V4_state4.h5ad")
 
-# %% Load and filter the data as in Supplementary Tables 10 and 11
+# %% Load and filter the data as in Supplementary Tables 12 and 13
 adata = sc.read_h5ad(input_file)
 obs = adata.obs.loc[
     (adata.obs["Time_Point_Ranges"] == "Infusion_Product")
@@ -130,9 +130,9 @@ if (
     or (analysis_data["ICANS_Grade_Range"] == "1-2").sum() != 10
     or (analysis_data["ICANS_Grade_Range"] == "3-4").sum() != 18
 ):
-    raise ValueError("The complete-case cohort does not match Tables 10 and 11.")
+    raise ValueError("The complete-case cohort does not match Tables 12 and 13.")
 
-# %% Reproduce Supplementary Table 10: Fisher's exact test
+# %% Reproduce Supplementary Table 12: Fisher's exact test
 contingency = pd.crosstab(
     analysis_data["ICANS_Grade_Range"],
     analysis_data["IAC_presence"],
@@ -146,11 +146,11 @@ table_2x2 = np.array(
 )
 expected_table = np.array([[13, 3], [5, 7]])
 if not np.array_equal(table_2x2, expected_table):
-    raise ValueError("The Fisher 2x2 table does not match Supplementary Table 10.")
+    raise ValueError("The Fisher 2x2 table does not match Supplementary Table 12.")
 
 odds_ratio, fisher_p = fisher_exact(table_2x2, alternative="two-sided")
 
-# %% Reproduce Supplementary Table 11: Mann-Whitney/Wilcoxon rank-sum test
+# %% Reproduce Supplementary Table 13: Mann-Whitney/Wilcoxon rank-sum test
 low = analysis_data.loc[
     analysis_data["ICANS_Grade_Range"] == "1-2",
     "IAC_percentage",
@@ -168,7 +168,7 @@ u_statistic, wilcoxon_p = mannwhitneyu(
 # Check the unrounded results against the values reported in the manuscript.
 if round(fisher_p, 4) != 0.0497 or round(wilcoxon_p, 3) != 0.028:
     raise ValueError(
-        "The reproduced p-values do not match Supplementary Tables 10 and 11."
+        "The reproduced p-values do not match Supplementary Tables 12 and 13."
     )
 
 # %% Apply Benjamini-Hochberg to the two clinical association tests
@@ -181,7 +181,7 @@ reject, adjusted_p_values, _, _ = multipletests(
 
 results = pd.DataFrame(
     {
-        "Supplementary_Table": ["10", "11"],
+        "Supplementary_Table": ["12", "13"],
         "Analysis": [
             "IAC presence vs ICANS severity",
             "IAC percentage vs ICANS severity",
@@ -204,7 +204,7 @@ results = pd.DataFrame(
 # %% Report
 print(results.to_string(index=False))
 results.to_csv(
-    _output_path(project_dir / "Resultados_Figuras" / "Data", "Supplementary_Tables_10_11_BH_Correction.csv"),
+    _output_path(project_dir / "Resultados_Figuras" / "Data", "Supplementary_Tables_12_13_BH_Correction.csv"),
     index=False,
 )
 

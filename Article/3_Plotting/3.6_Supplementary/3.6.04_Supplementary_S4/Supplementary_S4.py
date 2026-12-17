@@ -216,7 +216,7 @@ sc.pl.umap(
 ########################################################################################################################
 ########################################################################################################################
 
-# %% S4E - scProportion test summary
+# %% S4E - Patient-level CR vs NR differences in infusion product cell-type composition
 
 ##### IN Supplementary_S4E.R script #####
 

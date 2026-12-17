@@ -15,11 +15,12 @@
 import argparse
 import os
 from pathlib import Path
+import sys
 
-script_dir = Path(__file__).resolve().parent
+script_dir = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
 article_dir = next(
-    (parent for parent in script_dir.parents if parent.name == "Article"),
-    script_dir,
+    (parent for parent in (script_dir, *script_dir.parents) if parent.name == "Article"),
+    script_dir / "Article" if (script_dir / "Article").is_dir() else script_dir,
 )
 parser = argparse.ArgumentParser(
     description="Prepare patient-level input for the ICANS sensitivity analysis."
@@ -35,7 +36,11 @@ parser.add_argument(
     type=Path,
     help="Output directory (default: PROJECT_DIR/Resultados_Figuras/Data/Supplementary_Note_2).",
 )
-args = parser.parse_args()
+if "__file__" in globals() and "ipykernel" not in sys.modules and not hasattr(sys, "ps1"):
+    args = parser.parse_args()
+else:
+    args, _ = parser.parse_known_args()
+
 project_dir = args.project_dir.expanduser().resolve()
 if not project_dir.is_dir():
     parser.error(f"Project directory does not exist: {project_dir}")

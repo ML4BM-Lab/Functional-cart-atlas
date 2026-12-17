@@ -365,7 +365,7 @@ uses a Docker context named `rootless`.
 - Rocinante Python: 53 exact distributions; all 15 marked Python scripts parsed
   and synthetic Scanpy, H5AD, plotting, Palantir and PyDESeq2 workflows passed.
 - Rocinante R 0.2.1: 316 exact locked R packages; the reticulate/AnnData, robust
-  edgeR, dreamlet, AUCell and Table 10 exact confidence interval smoke checks
+  edgeR, dreamlet, AUCell and Table 12 exact confidence interval smoke checks
   passed.
 - Rocinante R 0.2.2: 325 exact locked R packages and 344 distinct installed R
   packages (347 library entries). The published image passed those smoke

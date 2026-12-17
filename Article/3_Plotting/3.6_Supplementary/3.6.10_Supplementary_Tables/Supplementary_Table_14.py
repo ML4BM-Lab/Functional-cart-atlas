@@ -3,9 +3,9 @@
 
 # Program: Supplementary_Table_14.py
 # Author: Sergio Cámara Peña
-# Date: 20/08/2026
+# Date: 15/09/2025
 # Version: FINAL
-# Machine: Margaret
+# Machine: Rocinante
 
 ###############################################################################
 ###############################################################################
@@ -35,22 +35,36 @@ if not project_dir.is_dir():
         "Set --project-dir or CART_ATLAS_PROJECT_DIR."
     )
 
-_generated_input_paths = {
-    project_dir / "Resultados" / "Joined_datasets" / "Integration" / "Python-Celltypist" / "V5" / "Seurat_merged_With_Celltypist_V5.h5ad",
-    project_dir / "Resultados" / "Joined_datasets" / "Raw_Atlas" / "Atlas_integ_scArches_FINAL_V5.h5ad",
-}
+def _require_path(path):
+    if not path.exists():
+        raise FileNotFoundError(f"Required input path does not exist: {path}")
+    return path
+
 
 def _input_path(directory, filename):
     path = directory / filename
     if path.exists():
         return path
-    if path in _generated_input_paths:
-        input_path = project_dir / "Input" / path.name
-        if input_path.exists():
-            return input_path
+    atlas_filenames = {
+        "Python_scVI_adata_big_V4_state4.h5ad",
+        "Python_scVI_adata_big_V4_state4_Normalized.h5ad",
+        "Atlas_integ_scArches_FINAL_V5.h5ad",
+    }
+    atlas_directories = (
+        project_dir / "Input",
+        project_dir / "Resultados" / "Joined_datasets" / "Raw_Atlas",
+    )
+    if filename in atlas_filenames and directory in atlas_directories:
+        alternate_paths = [
+            candidate / filename for candidate in atlas_directories if candidate != directory
+        ]
+        for alternate_path in alternate_paths:
+            if alternate_path.exists():
+                return alternate_path
+        checked_paths = [path, *alternate_paths]
         raise FileNotFoundError(
-            "Required generated input file does not exist. Checked: "
-            + ", ".join(str(candidate) for candidate in (path, input_path))
+            "Required atlas input file does not exist. Checked: "
+            + ", ".join(str(candidate) for candidate in checked_paths)
         )
     raise FileNotFoundError(f"Required input path does not exist: {path}")
 
@@ -60,280 +74,92 @@ def _output_path(directory, filename):
     return directory / filename
 
 
+###############################################################################
+###############################################################################
+
+###############################################################################
+###############################################################################
+
 # %% Load all the needed libraries
 import scanpy as sc
+import os
+import random
+import seaborn as sns
 import pandas as pd
-import numpy as np
 
-# %% Load Jordana object
-jordana_dir = project_dir / "Resultados" / "Joined_datasets" / "Integration" / "Python-Celltypist" / "V5"
+# %% Set a random seed
+random.seed(2504)
 
-adata_Jordana = sc.read_h5ad(
-    _input_path(jordana_dir, "Seurat_merged_With_Celltypist_V5.h5ad")
+# %% Read data
+data_dir = project_dir / 'Input'
+adata = sc.read(_input_path(data_dir, "Python_scVI_adata_big_V4_state4.h5ad"))
+
+# %% Normalize and log data
+# 1. Normalize total counts per cell
+sc.pp.normalize_total(adata, target_sum=1e4)
+
+# 2. Log-transform the data
+sc.pp.log1p(adata)
+
+# 3. Optionally, set raw to keep a copy of the normalized data
+adata.raw = adata
+
+# %% Filter and only keep IACs
+adata2 = adata.copy()
+adata2 = adata2[adata2.obs["manual_celltype_annotation_high"] == "Monocyte-like T cells"]
+adata2 = adata2[adata2.obs["STATUS"] == "DISEASE"]
+adata2
+del adata
+
+# %% Create the dummy column to separate IACs from the rest
+adata2.obs["IACs_dummy"] = adata2.obs["Time_Point_Ranges"].apply(
+    lambda x: "Infusion Product" if x == "Infusion_Product" else "Post Infusion"
 )
 
-adata_Jordana = adata_Jordana[
-    adata_Jordana.obs["orig.ident"] == "Jordana_et_al"
-].copy()
+print(adata2.obs["IACs_dummy"].value_counts())
+print(adata2.obs["Time_Point_Ranges"].value_counts())
 
+Genes_IACs_clusters = ["AIF1", "LTA4H", "LST1"]
 
-# %% Load final scArches object
-atlas_dir = project_dir / "Resultados" / "Joined_datasets" / "Raw_Atlas"
+# %% Apply statistics
+from scipy.stats import mannwhitneyu
 
-adata_final = sc.read_h5ad(
-    _input_path(atlas_dir, "Atlas_integ_scArches_FINAL_V5.h5ad")
-)
+def get_significance(p):
+    if p < 0.001:
+        return '***'
+    elif p < 0.01:
+        return '**'
+    elif p < 0.05:
+        return '*'
+    else:
+        return 'ns'
 
+results = []
 
-# %% Match cells and reconstruct annotation comparison
+for gene in Genes_IACs_clusters:
+    expr = adata2.raw[:, gene].X.toarray().flatten()
+    groups = adata2.obs["IACs_dummy"]
 
-common_cells = adata_Jordana.obs_names.intersection(
-    adata_final.obs_names
-)
+    # Separate the groups
+    group1 = expr[groups == "Infusion Product"]
+    group2 = expr[groups == "Post Infusion"]
 
-comparison = pd.DataFrame(index=common_cells)
+    # Mann-Whitney test
+    stat, p = mannwhitneyu(group1, group2, alternative='two-sided')
 
-comparison["Lorea_Annotation"] = (
-    adata_Jordana.obs.loc[
-        common_cells,
-        "Lorea_Annotation"
-    ].astype(str)
-)
-
-comparison["scArches_Annotation"] = (
-    adata_final.obs.loc[
-        common_cells,
-        "manual_celltype_annotation_high"
-    ].astype(str)
-)
-
-
-# %% Convert Lorea annotation to scArches nomenclature
-
-name_mapping = {
-    "Proliferative": "Proliferative T cells",
-    "CD8 effector memory": "CD8 effector memory",
-    "CD4 activated": "CD4 effector memory",
-    "CD4 memory": "CD4 central memory",
-    "CD8 effector 1": "CD8 cytotoxic",
-    "CD8 effector 2": "CD8 cytotoxic",
-    "CD8 memory": "CD8 memory",
-    "CD8 effectory GNLY-": "CD8 cytotoxic",
-    "CD4 early memory": "CD4 central memory",
-    "CD4 proliferative": "Proliferative T cells",
-    "CD8 resting": "Unknown",
-    "CD8 effector proliferative": "CD8 cytotoxic"
-}
-
-comparison["Jordanas_Equivalence"] = (
-    comparison["Lorea_Annotation"].replace(name_mapping)
-)
-
-
-# %% LOREA EQUIVALENCE vs scArches
-
-common_labels = (
-    set(comparison["Jordanas_Equivalence"])
-    &
-    set(comparison["scArches_Annotation"])
-)
-
-comparison_filtered = comparison[
-    comparison["Jordanas_Equivalence"].isin(common_labels)
-    &
-    comparison["scArches_Annotation"].isin(common_labels)
-].copy()
-
-accuracy_original = np.mean(
-    comparison_filtered["Jordanas_Equivalence"].astype(str)
-    ==
-    comparison_filtered["scArches_Annotation"].astype(str)
-)
-
-print("\n")
-print("=" * 70)
-print("1. LOREA EQUIVALENCE vs scArches")
-print("=" * 70)
-
-print(
-    f"\nAccuracy: "
-    f"{accuracy_original:.6f}"
-)
-
-print(
-    f"Accuracy (%): "
-    f"{accuracy_original * 100:.2f}%"
-)
-
-confusion_counts = pd.crosstab(
-    comparison_filtered["Jordanas_Equivalence"],
-    comparison_filtered["scArches_Annotation"],
-    rownames=["Jordanas_Equivalence"],
-    colnames=["scArches_Annotation"]
-)
-
-print("\nConfusion matrix - cell counts")
-print("-" * 70)
-print(confusion_counts)
-
-confusion_percentages = confusion_counts.div(
-    confusion_counts.sum(axis=1),
-    axis=0
-) * 100
-
-print("\nConfusion matrix - percentages")
-print("-" * 70)
-print(confusion_percentages.round(2))
-
-
-# %% BROAD ACCURACY: CD4 vs CD8 vs PROLIFERATIVE
-
-broad_comparison = comparison.copy()
-
-broad_comparison["Jordanas_Broad"] = (
-    broad_comparison["Lorea_Annotation"].replace({
-        "Proliferative": "Proliferative",
-        "CD4 proliferative": "Proliferative",
-
-        "CD4 activated": "CD4",
-        "CD4 memory": "CD4",
-        "CD4 early memory": "CD4",
-
-        "CD8 effector memory": "CD8",
-        "CD8 effector 1": "CD8",
-        "CD8 effector 2": "CD8",
-        "CD8 memory": "CD8",
-        "CD8 effectory GNLY-": "CD8",
-        "CD8 resting": "CD8",
-        "CD8 effector proliferative": "CD8"
+    results.append({
+        "Gene": gene,
+        "U statistic": stat,
+        "p-value": p
     })
+
+# Convert into DataFrame for better visualization.
+results_df = pd.DataFrame(results)
+results_df["Significance"] = results_df["p-value"].apply(get_significance)
+print(results_df)
+results_df.to_csv(
+    _output_path(project_dir / "Resultados_Figuras" / "Data", "Supplementary_Table_14.csv"),
+    index=False,
 )
-
-broad_comparison["scArches_Broad"] = (
-    broad_comparison["scArches_Annotation"].replace({
-        "CD4 central memory": "CD4",
-        "CD8 cytotoxic": "CD8",
-        "Proliferative T cells": "Proliferative"
-    })
-)
-
-broad_accuracy = np.mean(
-    broad_comparison["Jordanas_Broad"].astype(str)
-    ==
-    broad_comparison["scArches_Broad"].astype(str)
-)
-
-print("\n\n")
-print("=" * 70)
-print("2. BROAD ACCURACY: CD4 vs CD8 vs PROLIFERATIVE")
-print("=" * 70)
-
-print(
-    f"\nAccuracy: "
-    f"{broad_accuracy:.6f}"
-)
-
-print(
-    f"Accuracy (%): "
-    f"{broad_accuracy * 100:.2f}%"
-)
-
-broad_confusion_counts = pd.crosstab(
-    broad_comparison["Jordanas_Broad"],
-    broad_comparison["scArches_Broad"],
-    rownames=["Jordanas_Broad"],
-    colnames=["scArches_Broad"]
-)
-
-print("\nConfusion matrix - cell counts")
-print("-" * 70)
-print(broad_confusion_counts)
-
-broad_confusion_percentages = broad_confusion_counts.div(
-    broad_confusion_counts.sum(axis=1),
-    axis=0
-) * 100
-
-print("\nConfusion matrix - percentages")
-print("-" * 70)
-print(broad_confusion_percentages.round(2))
-
-
-# %% GLOBAL ACCURACY
-
-global_accuracy = np.mean(
-    comparison["Jordanas_Equivalence"].astype(str)
-    ==
-    comparison["scArches_Annotation"].astype(str)
-)
-
-print("\n\n")
-print("=" * 70)
-print("3. GLOBAL ACCURACY")
-print("=" * 70)
-
-print(
-    f"\nAccuracy: "
-    f"{global_accuracy:.6f}"
-)
-
-print(
-    f"Accuracy (%): "
-    f"{global_accuracy * 100:.2f}%"
-)
-
-global_confusion_counts = pd.crosstab(
-    comparison["Jordanas_Equivalence"],
-    comparison["scArches_Annotation"],
-    rownames=["Jordanas_Equivalence"],
-    colnames=["scArches_Annotation"]
-)
-
-print("\nConfusion matrix - cell counts")
-print("-" * 70)
-print(global_confusion_counts)
-
-global_confusion_percentages = global_confusion_counts.div(
-    global_confusion_counts.sum(axis=1),
-    axis=0
-) * 100
-
-print("\nConfusion matrix - percentages")
-print("-" * 70)
-print(global_confusion_percentages.round(2))
-
-
-# %% Save supplementary table outputs
-
-output_dir = (
-    project_dir
-    / "Resultados_V5"
-    / "Supplementary_Table_14"
-)
-
-def save_count_table(counts, accuracy, filename):
-    output_table = counts.reset_index()
-    output_table["Accuracy_percent"] = round(accuracy * 100, 2)
-    output_table.to_csv(_output_path(output_dir, filename), index=False)
-
-
-save_count_table(
-    confusion_counts,
-    accuracy_original,
-    "Supplementary_Table_14_Lorea_equivalence_vs_scArches.csv"
-)
-
-save_count_table(
-    broad_confusion_counts,
-    broad_accuracy,
-    "Supplementary_Table_14_broad_accuracy.csv"
-)
-
-save_count_table(
-    global_confusion_counts,
-    global_accuracy,
-    "Supplementary_Table_14_global_accuracy.csv"
-)
-
 
 # %% End of script

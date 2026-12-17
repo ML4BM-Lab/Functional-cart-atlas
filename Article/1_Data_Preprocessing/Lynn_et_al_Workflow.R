@@ -110,7 +110,7 @@ Patient_list_CD19_vs_GD2
 
 Seurat_list_Lynn_CD19_vs_GD2 <- list()
 for (contador in Patient_list_CD19_vs_GD2) {
-    cell_ranger_dir_CD19_vs_GD2 <- file.path(.current_dir, paste0("run_", gsub("^Exp\\d+_", "", contador)), "_Lynn_et_al/outs/filtered_feature_bc_matrix")
+    cell_ranger_dir_CD19_vs_GD2 <- file.path(.current_dir, paste0("run_", gsub("^Exp\\d+_", "", contador), "_Lynn_et_al"), "outs", "filtered_feature_bc_matrix")
     cell_ranger_data_CD19_vs_GD2 <- Read10X(data.dir = cell_ranger_dir_CD19_vs_GD2)
     Seurat_list_Lynn_CD19_vs_GD2[[contador]] <- CreateSeuratObject(counts = cell_ranger_data_CD19_vs_GD2, project = "Lynn_et_al", min.features = 200, min.cells = 3)
     Seurat_list_Lynn_CD19_vs_GD2[[contador]]$Product <- paste0("Exp1_", contador)
@@ -128,7 +128,7 @@ Patient_list_Control_vs_JUN
 
 Seurat_list_Lynn_Control_vs_JUN <- list()
 for (contador in Patient_list_Control_vs_JUN) {
-    cell_ranger_dir_Control_vs_JUN <- file.path(.current_dir, paste0("run_", gsub("^Exp\\d+_", "", contador)), "_Lynn_et_al/outs/filtered_feature_bc_matrix")
+    cell_ranger_dir_Control_vs_JUN <- file.path(.current_dir, paste0("run_", gsub("^Exp\\d+_", "", contador), "_Lynn_et_al"), "outs", "filtered_feature_bc_matrix")
     cell_ranger_data_Control_vs_JUN <- Read10X(data.dir = cell_ranger_dir_Control_vs_JUN)
     Seurat_list_Lynn_Control_vs_JUN[[contador]] <- CreateSeuratObject(counts = cell_ranger_data_Control_vs_JUN, project = "Lynn_et_al", min.features = 200, min.cells = 3)
     Seurat_list_Lynn_Control_vs_JUN[[contador]]$Product <- paste0("Exp2_", contador)

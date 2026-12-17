@@ -2,10 +2,9 @@
 ###############################################################################
 
 # Program: Supplementary_Table_11.py
-# Author: Sergio Cámara Peña
-# Date: 15/12/2025
+# Date: 10/12/2026
 # Version: FINAL
-# Machine: Rocinante
+# Machine: Margaret
 
 ###############################################################################
 ###############################################################################
@@ -15,184 +14,152 @@
 import argparse
 import os
 from pathlib import Path
+import sys
 
 _SCRIPT_DIR = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
 _ARTICLE_DIR = next(
     (candidate for candidate in (_SCRIPT_DIR, *_SCRIPT_DIR.parents) if candidate.name == "Article"),
     _SCRIPT_DIR / "Article" if (_SCRIPT_DIR / "Article").is_dir() else _SCRIPT_DIR,
 )
-_path_parser = argparse.ArgumentParser()
-_path_parser.add_argument(
-    "--project-dir",
-    default=os.environ.get("CART_ATLAS_PROJECT_DIR", str(_ARTICLE_DIR)),
-    help="Root containing the repository-relative data, results, figure, model, and metadata subdirectories.",
-)
-_path_args, _unknown_path_args = _path_parser.parse_known_args()
-project_dir = Path(_path_args.project_dir).expanduser().resolve()
-if not project_dir.is_dir():
-    raise FileNotFoundError(
-        f"Project directory does not exist: {project_dir}. "
-        "Set --project-dir or CART_ATLAS_PROJECT_DIR."
-    )
-
-def _require_path(path):
-    if not path.exists():
-        raise FileNotFoundError(f"Required input path does not exist: {path}")
-    return path
+_ATLAS_FILENAME = "Python_scVI_adata_big_V4_state4.h5ad"
 
 
-def _input_path(directory, filename):
-    path = directory / filename
-    if path.exists():
-        return path
-    atlas_filenames = {
-        "Python_scVI_adata_big_V4_state4.h5ad",
-        "Python_scVI_adata_big_V4_state4_Normalized.h5ad",
-        "Atlas_integ_scArches_FINAL_V5.h5ad",
-    }
-    atlas_directories = (
-        project_dir / "Input",
-        project_dir / "Resultados" / "Joined_datasets" / "Raw_Atlas",
-    )
-    if filename in atlas_filenames and directory in atlas_directories:
-        alternate_paths = [
-            candidate / filename for candidate in atlas_directories if candidate != directory
-        ]
-        for alternate_path in alternate_paths:
-            if alternate_path.exists():
-                return alternate_path
-        checked_paths = [path, *alternate_paths]
-        raise FileNotFoundError(
-            "Required atlas input file does not exist. Checked: "
-            + ", ".join(str(candidate) for candidate in checked_paths)
-        )
-    raise FileNotFoundError(f"Required input path does not exist: {path}")
+# %% Load libraries
 
-
-def _output_path(directory, filename):
-    directory.mkdir(parents=True, exist_ok=True)
-    return directory / filename
-
-
-###############################################################################
-###############################################################################
-
-###############################################################################
-###############################################################################
-
-# %% Load all the needed libraries
-import os
-import random
-import numpy as np
+import h5py
 import pandas as pd
-import scanpy as sc
-from scipy.stats import mannwhitneyu
+from anndata.experimental import read_elem
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
 
-# %% Set a random seed
-random.seed(2504)
 
-# %% Read data
-data_dir = project_dir / 'Input'
-adata = sc.read(_input_path(data_dir, "Python_scVI_adata_big_V4_state4.h5ad"))
+# %% Prepare the supplementary table
 
-# %% Filter
-adata = adata[adata.obs["Time_Point_Ranges"] == "Infusion_Product"]
-adata = adata[adata.obs["STATUS"] == "DISEASE"]
-
-print(adata.shape)
-
-# %% Mark IACs per patient
-# Total number of cells per patient
-total_cells = adata.obs.groupby("Norm_Patient_Name").size()
-
-# IACs cells per patient
-iac_mask = adata.obs["manual_celltype_annotation_high"] == "Monocyte-like T cells"
-iac_cells = adata.obs[iac_mask].groupby("Norm_Patient_Name").size()
-
-# Put 0 where there is no IACs
-iac_cells = iac_cells.reindex(total_cells.index, fill_value=0)
-
-# Percentage of IACs per patient
-perc_iac = (iac_cells / total_cells) * 100
-perc_iac.name = "IAC_percentage"
-
-# %% Build table patient-level with ICANS info
-patient_info = (
-    adata.obs[["Norm_Patient_Name", "ICANS_Grade_Range"]]
-    .drop_duplicates()
-    .set_index("Norm_Patient_Name")
-    .join(perc_iac)
+OBS_COLUMNS = (
+    "Antigen",
+    "manual_celltype_annotation_high",
+    "orig_ident",
+    "Time_Point_Ranges",
+    "Norm_Patient_Name",
+    "Product_norm",
 )
+STUDY_NAMES = {
+    "Bai_et_al": "Bai et al.",
+    "Boroughs_et_al": "Boroughs et al.",
+    "Deng_et_al": "Deng et al.",
+    "Good_et_al": "Good et al.",
+    "Haradvala_et_al": "Haradhvala et al.",
+    "Li_X_Cancer_Cell_letter_et_al": "Li et al. (Cancer Cell letter)",
+    "Li_X_et_al": "Li et al.",
+    "Lynn_et_al": "Lynn et al.",
+    "Melenhorst_et_al": "Melenhorst et al.",
+    "Rodriguez_Marquez_et_al": "Rodriguez-Marquez et al.",
+    "Sheih_et_al": "Sheih et al.",
+    "Wang_et_al": "Wang et al.",
+    "Xhangolli_et_al": "Xhangolli et al.",
+}
+TIME_POINT_STAGES = {
+    "Infusion_Product": "IP",
+    "<2_weeks": "Post-infusion",
+    "2_weeks-3_months": "Post-infusion",
+    ">3_months": "Post-infusion",
+}
+COUNTS = {
+    "Patients with IACs": ("Norm_Patient_Name", "nunique"),
+    "Samples with IACs": ("Product_norm", "nunique"),
+    "IACs": ("Antigen", "size"),
+}
 
-# Remove patients with out data of ICANS (NA) or ICANS grade == 0
-patient_info = patient_info.dropna(subset=["ICANS_Grade_Range"])
-patient_info = patient_info[~patient_info["ICANS_Grade_Range"].isin([0, "0"])]
 
-print("\nTable patient-level:")
-print(patient_info)
-patient_info.to_csv(
-    _output_path(project_dir / "Resultados_Figuras" / "Data", "Supplementary_Table_11_Patients.csv"),
-    index_label="Norm_Patient_Name",
-)
+def read_obs(h5ad_path):
+    with h5py.File(h5ad_path, "r") as atlas:
+        obs = atlas["obs"]
+        return pd.DataFrame({column: read_elem(obs[column]) for column in OBS_COLUMNS})
 
-# %% Define groups of ICANS grade (1–2 vs 3–4)
-icans_str = patient_info["ICANS_Grade_Range"].astype(str)
 
-low = patient_info.loc[icans_str.isin(["1-2"]), "IAC_percentage"].dropna()
-high = patient_info.loc[icans_str.isin(["3-4"]), "IAC_percentage"].dropna()
+def count_iacs(obs):
+    iacs = obs.loc[
+        obs["Antigen"].eq("Blood")
+        & obs["manual_celltype_annotation_high"].eq("Monocyte-like T cells")
+        & obs["Time_Point_Ranges"].isin(TIME_POINT_STAGES)
+    ].copy()
+    iacs["orig_ident"] = iacs["orig_ident"].astype(object)
 
-print("\nN patients ICANS 1-2:", len(low))
-print("N patients ICANS 3-4:", len(high))
-
-# %% Mann–Whitney tests (Wilcoxon rank-sum)
-if len(low) > 0 and len(high) > 0:
-    stat, p_wilcoxon = mannwhitneyu(low, high, alternative="two-sided")
-    # Medians
-    median_low = np.median(low)
-    median_high = np.median(high)
-    # Means
-    mean_low = np.mean(low)
-    mean_high = np.mean(high)
-    # Value ranges
-    range_low = (np.min(low), np.max(low))
-    range_high = (np.min(high), np.max(high))
-    # Fold-change (median and mean)
-    fold_median = (median_high / median_low) if median_low > 0 else np.inf
-    fold_mean = (mean_high / mean_low) if mean_low > 0 else np.inf
-    print("\nWilcoxon rank-sum (IAC % per patient):")
-    print("U-statistic:", stat)
-    print("p-value:", p_wilcoxon)
-    print("\nICANS 1-2:")
-    print("  N =", len(low))
-    print("  Median IAC%     =", median_low)
-    print("  Mean IAC%       =", mean_low)
-    print("  Range IAC%      =", range_low)
-    print("\nICANS 3-4:")
-    print("  N =", len(high))
-    print("  Median IAC%     =", median_high)
-    print("  Mean IAC%       =", mean_high)
-    print("  Range IAC%      =", range_high)
-    print("\nFold-change comparisons:")
-    print("  Median fold-change (3-4 vs 1-2):", fold_median)
-    print("  Mean fold-change (3-4 vs 1-2):", fold_mean)
-    pd.DataFrame([{
-        "U_Statistic": stat,
-        "P_Value": p_wilcoxon,
-        "N_1_2": len(low),
-        "N_3_4": len(high),
-        "Median_1_2": median_low,
-        "Median_3_4": median_high,
-        "Mean_1_2": mean_low,
-        "Mean_3_4": mean_high,
-        "Range_1_2_Min": range_low[0],
-        "Range_1_2_Max": range_low[1],
-        "Range_3_4_Min": range_high[0],
-        "Range_3_4_Max": range_high[1],
-        "Median_Fold_Change": fold_median,
-        "Mean_Fold_Change": fold_mean,
-    }]).to_csv(
-        _output_path(project_dir / "Resultados_Figuras" / "Data", "Supplementary_Table_11_Wilcoxon.csv"),
-        index=False,
+    # Assign sampling stages before counting unique patients and samples.
+    iacs["Sampling stage"] = iacs["Time_Point_Ranges"].map(TIME_POINT_STAGES)
+    by_study = iacs.groupby(["orig_ident", "Sampling stage"], observed=True).agg(**COUNTS)
+    studies = by_study.index.get_level_values("orig_ident").unique()
+    study_stages = pd.MultiIndex.from_product(
+        [studies, ("IP", "Post-infusion")], names=by_study.index.names
     )
+    table = by_study.reindex(study_stages, fill_value=0).reset_index()
+    table = table.rename(columns={"orig_ident": "Study"})
+    table["Study"] = table["Study"].replace(STUDY_NAMES)
+    return table
+
+
+# %% Export the workbook
+
+def write_xlsx(table, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with pd.ExcelWriter(target, engine="openpyxl") as writer:
+        sheet_name = "IAC counts"
+        table.to_excel(writer, sheet_name=sheet_name, index=False)
+        sheet = writer.sheets[sheet_name]
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+        for index, column in enumerate(table.columns, start=1):
+            header = sheet.cell(1, index)
+            header.font = Font(bold=True)
+            header.fill = PatternFill(fill_type="solid", fgColor="FFE8EEF4")
+            text_width = max((len(value) for value in table[column] if isinstance(value, str)), default=0)
+            sheet.column_dimensions[get_column_letter(index)].width = 3 + max(len(column), text_width)
+
+
+# %% Command-line entry point
+
+def main():
+    parser = argparse.ArgumentParser(description="Export IAC counts for Extended Data Fig. 7c.")
+    parser.add_argument(
+        "--project-dir",
+        type=Path,
+        default=os.environ.get("CART_ATLAS_PROJECT_DIR", str(_ARTICLE_DIR)),
+        help="Project root for the supplementary workbook (env: CART_ATLAS_PROJECT_DIR).",
+    )
+    parser.add_argument(
+        "--h5ad", type=Path, default=os.environ.get("CART_ATLAS_H5AD"),
+        help="Input atlas H5AD (env: CART_ATLAS_H5AD; default: Input, then Resultados/Joined_datasets/Raw_Atlas).",
+    )
+    if "__file__" in globals() and "ipykernel" not in sys.modules and not hasattr(sys, "ps1"):
+        args = parser.parse_args()
+    else:
+        args, _ = parser.parse_known_args()
+    project_dir = args.project_dir.expanduser().resolve()
+    if not project_dir.is_dir():
+        raise FileNotFoundError(
+            f"Project directory does not exist: {project_dir}. "
+            "Set --project-dir or CART_ATLAS_PROJECT_DIR."
+        )
+
+    data_dir = project_dir / "Resultados_Figuras" / "Data"
+    candidates = (
+        (args.h5ad.expanduser(),) if args.h5ad else (
+            project_dir / "Input" / _ATLAS_FILENAME,
+            project_dir / "Resultados" / "Joined_datasets" / "Raw_Atlas" / _ATLAS_FILENAME,
+        )
+    )
+    h5ad_path = next((path for path in candidates if path.is_file()), None)
+    if h5ad_path is None:
+        raise FileNotFoundError("Required atlas file does not exist. Checked: " + ", ".join(map(str, candidates)))
+    target = data_dir / "Supplementary_Table_11.xlsx"
+    write_xlsx(count_iacs(read_obs(h5ad_path)), target)
+    print(target)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, KeyError, ValueError) as error:
+        raise SystemExit(f"Error: {error}") from None
 
 # %% End of script
